@@ -49,13 +49,25 @@ function credentialText(r) {
   return `${c.confidence_score}/100 (${c.claims_found.join(', ')})`
 }
 
+// Deepfake Scanner result in a few words (backend/deepfake_detector.py).
+function pictureText(r) {
+  const d = r.deepfake_analysis
+  if (!d) return 'n/a'
+  if (d.status === 'skipped') return 'No profile picture'
+  if (d.status !== 'success') return 'Not checked'
+  if (d.band === 'fake') return `AI-generated face (${Math.round(d.p_ai * 100)}%)`
+  if (d.band === 'real') return `Real photo (${Math.round((1 - d.p_ai) * 100)}%)`
+  if (d.band === 'uncertain') return 'No verdict (unsure)'
+  return 'No face (not applicable)'
+}
+
 // The rows of the comparison table. `num` is used to highlight the best value
 // (better: 'high' | 'low'); rows without it are shown without a winner.
 const ROWS = [
   { group: 'Overall' },
   { label: 'Trust Score', show: (r) => `${scoreOf(r)} / 100`, num: scoreOf, better: 'high' },
   { label: 'Verdict', show: (r) => r.trust_score.verdict },
-  { group: 'The four checks' },
+  { group: 'The checks' },
   { label: 'Bot % (fake-account likelihood)', show: (r) => `${r.fake_follower_analysis.bot_percentage}%`,
     num: (r) => r.fake_follower_analysis.bot_percentage, better: 'low' },
   { label: 'Misinformation flags', show: (r) => `${misinfoFlagCount(r)} of ${misinfoTexts(r).length} texts`,
@@ -67,6 +79,7 @@ const ROWS = [
     : 'n/a') },
   { label: 'Comment authenticity', show: (r) => r.comment_authenticity?.verdict || 'n/a' },
   { label: 'Credential confidence', show: credentialText },
+  { label: 'Profile picture (AI-face check)', show: pictureText },
   { group: 'Profile' },
   { label: 'Followers', show: (r) => r.raw_profile_data.followers.toLocaleString() },
   { label: 'Posts', show: (r) => r.raw_profile_data.posts.toLocaleString() },

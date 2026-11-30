@@ -37,11 +37,20 @@ async def lifespan(app):
     # starts, instead of making the first scan (or the first reel the browser
     # extension checks) wait for it. The server answers requests meanwhile.
     import threading
+    # torch/torchvision are imported here, once, before the loader threads
+    # below start. Two threads importing torchvision at the same moment
+    # crash with "partially initialized module 'torchvision.transforms'"
+    # (found 2026-11-30: it switched the Deepfake Scanner off at start-up).
+    import torch  # noqa: F401
+    import torchvision  # noqa: F401
     from model_loader import load_model
     threading.Thread(target=load_model, daemon=True).start()
     # Same for the speech model that listens to reels (Module 12).
     import video_transcriber
     threading.Thread(target=video_transcriber.warm_up, daemon=True).start()
+    # And the Deepfake Scanner (face detector + CLIP, Module 7).
+    import deepfake_detector
+    threading.Thread(target=deepfake_detector.warm_up, daemon=True).start()
     # Daily automatic re-check of watched accounts (watchlist.py).
     watchlist.start_background_rechecks()
     yield

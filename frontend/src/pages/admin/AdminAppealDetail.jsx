@@ -13,6 +13,7 @@ const MODULE_NAMES = {
   engagement: 'Engagement Analyzer',
   misinformation: 'Misinformation Classifier',
   credential: 'Credential Extractor',
+  deepfake: 'Deepfake Scanner (profile picture)',
 }
 
 // Same boundaries as verdict_for() in backend/trust_score.py. This is only a

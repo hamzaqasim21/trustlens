@@ -9,18 +9,19 @@
 # something to check for that specific profile (bio/caption text, or a
 # credential claim). Whatever DOES apply splits 100% of the weight between
 # them, proportional to their original relative importance from the scope
-# document (25 : 20 : 25 : 10) — so the math always uses only real numbers,
-# and always sums to exactly 100%.
+# document (25 : 20 : 25 : 10 : 10) — so the math always uses only real
+# numbers, and always sums to exactly 100%.
 
-# Relative importance from the scope document's weight table, for the four
-# modules currently built. (Deepfake 10% and Follower Spike Detection 10%
-# are in the scope doc's table too, but neither is a real module yet —
-# not "missing weight", just not part of this calculation at all.)
+# Relative importance from the scope document's weight table, for the five
+# modules built. (Follower Spike Detection 10% is in the scope doc's table
+# too, but isn't a module — not "missing weight", just not part of this
+# calculation at all.)
 BASE_WEIGHTS = {
     "fake_follower": 25,
     "engagement":    20,
     "misinformation": 25,
     "credential":    10,
+    "deepfake":      10,
 }
 
 
@@ -40,7 +41,8 @@ def verdict_for(score):
             "Multiple fraud signals detected - do not trust this account")
 
 
-def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None, credential_result=None):
+def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None, credential_result=None,
+                          deepfake_result=None):
 
     # ---- Convert bot percentage to a 0-100 score ----
     # High bot percentage = low score
@@ -62,6 +64,14 @@ def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None,
     credential_score = (credential_result or {}).get("confidence_score")
     credential_applicable = credential_score is not None
 
+    # Deepfake Scanner only counts when the profile picture is a face and the
+    # model gave a clear verdict. No face (logo, pet), a face too small, an
+    # unsure model or a failed download all leave it out, like any module
+    # with nothing to measure.
+    deepfake = deepfake_result or {}
+    deepfake_applicable = (deepfake.get("status") == "success" and deepfake.get("band") in ("real", "fake")
+                           and deepfake.get("image_risk") is not None)
+
     # ---- Which modules are in play for this specific scan ----
     # Engagement is None when no posts could be read — left out rather than
     # scored as zero, the same rule misinformation follows with no text.
@@ -72,6 +82,8 @@ def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None,
         scores["misinformation"] = misinfo_score
     if credential_applicable:
         scores["credential"] = credential_score
+    if deepfake_applicable:
+        scores["deepfake"] = max(0, 100 - deepfake["image_risk"])
 
     # ---- Redistribute weight proportionally among only what applied ----
     # Rounding each share independently (e.g. 31.25, 25.0, 31.25, 12.5) can
@@ -101,6 +113,17 @@ def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None,
         final_score = max(final_score, 0)
         final_score = min(final_score, 15)
 
+    # ---- Kill Switch: the profile picture is an AI-generated face ----
+    # Scope 6.8. Set by scan_service only when the face is >=90% likely
+    # AI-generated AND testing earned the switch (it fired on at most 1% of
+    # real photos at Instagram sizes; deepfake_model/deepfake_meta.json).
+    killswitch = None
+    if bot_percentage >= 85:
+        killswitch = "fake_account"
+    if deepfake.get("killswitch"):
+        final_score = min(final_score, 15)
+        killswitch = killswitch or "ai_face"
+
     verdict, color, emoji, description = verdict_for(final_score)
 
     return {
@@ -111,4 +134,5 @@ def calculate_trust_score(bot_percentage, engagement_score, misinfo_result=None,
            "description": description,
            "weights_used": weights_used,   # e.g. {"fake_follower": 31.25, "engagement": 25, ...} — always sums to 100
            "module_scores": scores,        # the real 0-100 score each applicable module contributed
+           "killswitch": killswitch,       # None, "fake_account" or "ai_face"
        }

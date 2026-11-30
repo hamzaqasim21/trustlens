@@ -52,14 +52,16 @@ MODULE_LABEL = {
     "engagement": "Engagement",
     "misinformation": "Misinformation",
     "credential": "Credentials",
+    "deepfake": "Profile picture",
 }
 MODULE_KIND = {
     "fake_follower": "Machine learning (Random Forest)",
     "engagement": "Rule-based",
     "misinformation": "Machine learning (XLM-RoBERTa) + rule-based red flags",
     "credential": "Rule-based + official doctor registers",
+    "deepfake": "Machine learning (CLIP features + our classifier)",
 }
-MODULE_ORDER = ["fake_follower", "engagement", "misinformation", "credential"]
+MODULE_ORDER = ["fake_follower", "engagement", "misinformation", "credential", "deepfake"]
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
@@ -145,6 +147,24 @@ def credential_text(result):
     if cred.get("confidence_score") is None:
         return f"{', '.join(cred['claims_found'])}: not checkable"
     return f"{cred['confidence_score']}/100 ({', '.join(cred['claims_found'])})"
+
+
+def picture_text(result):
+    d = result.get("deepfake_analysis")
+    if not d:
+        return "n/a"
+    if d.get("status") == "skipped":
+        return "No profile picture"
+    if d.get("status") != "success":
+        return "Not checked"
+    band, p = d.get("band"), d.get("p_ai") or 0
+    if band == "fake":
+        return f"AI-generated face ({p:.0%})" + (" - kill switch" if d.get("killswitch") else "")
+    if band == "real":
+        return f"Real photo ({1 - p:.0%})"
+    if band == "uncertain":
+        return "No verdict (model unsure)"
+    return "No face (not applicable)"
 
 
 def summary_line(result):
@@ -254,6 +274,8 @@ def scan_report_pdf(result: dict, scan_id=None, scanned_at=None) -> bytes:
     ms = ts.get("module_scores") or {}
     rows = [["Check", "Method", "Score", "Weight this scan"]]
     for m in MODULE_ORDER:
+        if m == "deepfake" and "deepfake_analysis" not in result:
+            continue                      # scans from before the scanner existed
         if m in ms:
             rows.append([MODULE_LABEL[m], Paragraph(_esc(MODULE_KIND[m]), S["cell"]),
                          f"{ms[m]:.1f}", f"{weights.get(m, 0):g}%"])
@@ -263,7 +285,9 @@ def scan_report_pdf(result: dict, scan_id=None, scanned_at=None) -> bytes:
     story += [_p("Where the score came from", "h2"),
               _table(rows, [38 * mm, 70 * mm, 24 * mm, 32 * mm]),
               _p("Weights re-normalise over the checks that applied, so they always add up to 100%. "
-                 "A fake-account likelihood of 85% or more caps the score at 15.", "small")]
+                 "A fake-account likelihood of 85% or more caps the score at 15"
+                 + (", and so does an AI-generated profile face at 90% or more" if (result.get("deepfake_analysis") or {}).get("killswitch_available") else "")
+                 + ".", "small")]
 
     # ---- Detail ----
     ff = result.get("fake_follower_analysis") or {}
@@ -276,6 +300,7 @@ def scan_report_pdf(result: dict, scan_id=None, scanned_at=None) -> bytes:
         ["Comment authenticity", str(ca.get("verdict", "n/a"))],
         ["Misinformation flags", f"{misinfo_flag_count(result)} flagged text(s)"],
         ["Credentials", credential_text(result)],
+        ["Profile picture", picture_text(result)],
     ]
     story += [_p("Details", "h2"), _table(detail, [48 * mm, None], header=False)]
 
@@ -347,6 +372,7 @@ def comparison_pdf(results: list) -> bytes:
         row("Engagement authenticity", engagement_rating),
         row("Comment authenticity", lambda r: str((r.get("comment_authenticity") or {}).get("verdict", "n/a"))),
         row("Credential confidence", credential_text),
+        row("Profile picture", picture_text),
         row("Followers", lambda r: _fmt_int((r.get("raw_profile_data") or {}).get("followers"))),
     ]
     col = (doc.width - 55 * mm) / len(results)

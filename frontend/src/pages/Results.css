@@ -6,6 +6,7 @@
 .rs-sw-blue { --sw: #405DE6; --sw-soft: rgba(64, 93, 230, 0.16); }
 .rs-sw-pink { --sw: #E1306C; --sw-soft: rgba(225, 48, 108, 0.16); }
 .rs-sw-orange { --sw: #F77737; --sw-soft: rgba(247, 119, 55, 0.18); }
+.rs-sw-teal { --sw: #0E8C7F; --sw-soft: rgba(14, 140, 127, 0.16); }
 
 /* ================================================================ hero */
 .rs-hero { position: relative; padding-block: clamp(32px, 5vw, 72px) clamp(48px, 6vw, 88px); overflow: clip; }
@@ -135,8 +136,11 @@
 .rs-comp-foot { font-size: 13px; color: var(--ink-soft); }
 
 /* module cards */
-.rs-mods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 1.6vw, 22px); }
+.rs-mods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(14px, 1.6vw, 22px); }
 .rs-mods > .tl-reveal { display: grid; }
+/* five checks: three across, then two wider ones */
+.rs-mods > :nth-child(-n + 3) { grid-column: span 2; }
+.rs-mods > :nth-child(n + 4) { grid-column: span 3; }
 .rs-mod {
   display: grid;
   grid-template-rows: auto auto auto 1fr auto auto;
@@ -199,6 +203,8 @@
 
 @media (max-width: 1080px) {
   .rs-mods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rs-mods > :nth-child(n) { grid-column: span 1; }
+  .rs-mods > :last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 900px) {
   .rs-hero-grid, .rs-sec-head, .rs-next-grid { grid-template-columns: 1fr; }

@@ -84,7 +84,8 @@ class ScanHistory(Base):
     bot_percentage = Column(Float, nullable=True)
     engagement_score = Column(Float, nullable=True)
     misinformation_flag = Column(Boolean, nullable=True)
-    deepfake_band = Column(String, nullable=True)       # real | fake | uncertain | not_applicable | error
+    # Deepfake Scanner result (Module 7); the full detail is in raw_result.
+    deepfake_band = Column(String, nullable=True)       # real | fake | uncertain | not_applicable | None
     deepfake_image_risk = Column(Integer, nullable=True)
 
     raw_result = Column(Text)  # full /analyze-live JSON response, for the Results page to reuse

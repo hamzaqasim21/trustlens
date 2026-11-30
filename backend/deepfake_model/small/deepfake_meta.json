@@ -1,0 +1,427 @@
+{
+  "module": "TrustLens Deepfake Scanner (scope 6.7) - AI-generated profile picture detector",
+  "retrained": "2026-11-29 on the author's laptop (RTX 4050); based on Ali Ahmad's design",
+  "why_retrained": "The original model was trained on whole images but the live code cropped the face first, so its reported accuracy was never the accuracy of the pipeline that ran. Here every training and test image goes through the identical live pipeline.",
+  "pipeline": "Instagram-like shrink/JPEG -> MTCNN face gate (p>=0.90) -> 0.35-margin crop -> frozen CLIP ViT-B-32 (openai) -> mlp_256",
+  "clip_arch": "ViT-B-32",
+  "clip_pretrained": "openai",
+  "classifier": "mlp_256",
+  "validation": {
+    "logreg_C0.1": {
+      "val_acc": 0.8028,
+      "val_auc": 0.8858
+    },
+    "logreg_C1": {
+      "val_acc": 0.8023,
+      "val_auc": 0.8856
+    },
+    "mlp_256": {
+      "val_acc": 0.8792,
+      "val_auc": 0.9542
+    },
+    "mlp_512": {
+      "val_acc": 0.8782,
+      "val_auc": 0.9541
+    }
+  },
+  "train_size": {
+    "real": 19673,
+    "fake": 19722
+  },
+  "training_sources": {
+    "real": [
+      "FFHQ (via 140k Real and Fake Faces)",
+      "IMDB-WIKI (DeepFakeFace)"
+    ],
+    "fake": [
+      "StyleGAN",
+      "Stable Diffusion v1.5",
+      "SD inpainting",
+      "InsightFace face-swap"
+    ]
+  },
+  "split": "DeepFakeFace split by person (a person's real photo and fakes are on the same side); 140k split by image; test images never used for any choice.",
+  "min_confidence": 0.6,
+  "killswitch": {
+    "p_threshold": 0.995,
+    "max_false_rate": 0.01,
+    "worst_rate_on_real_instagram_sized": 0.038,
+    "earned": false
+  },
+  "test": {
+    "clean": {
+      "GAN (StyleGAN) vs FFHQ": {
+        "n_real": 1498,
+        "n_fake": 1500,
+        "accuracy": 0.9159,
+        "f1_macro": 0.9158,
+        "auc": 0.9751,
+        "real_called_ai": 0.0434,
+        "ai_called_real": 0.1247,
+        "uncertain_share": 0.0147,
+        "accuracy_when_sure": 0.9201,
+        "killswitch_on_real": 0.0093,
+        "killswitch_on_fake": 0.674
+      },
+      "Diffusion (Stable Diffusion + inpainting) vs wiki": {
+        "n_real": 1390,
+        "n_fake": 1384,
+        "accuracy": 0.9074,
+        "f1_macro": 0.9073,
+        "auc": 0.97,
+        "real_called_ai": 0.1101,
+        "ai_called_real": 0.0751,
+        "uncertain_share": 0.0151,
+        "accuracy_when_sure": 0.9122,
+        "killswitch_on_real": 0.0367,
+        "killswitch_on_fake": 0.8266
+      },
+      "Face-swap (InsightFace) vs wiki": {
+        "n_real": 1390,
+        "n_fake": 1379,
+        "accuracy": 0.8888,
+        "f1_macro": 0.8888,
+        "auc": 0.9564,
+        "real_called_ai": 0.1101,
+        "ai_called_real": 0.1124,
+        "uncertain_share": 0.0213,
+        "accuracy_when_sure": 0.8952,
+        "killswitch_on_real": 0.0367,
+        "killswitch_on_fake": 0.7324
+      },
+      "All": {
+        "n_real": 2888,
+        "n_fake": 5676,
+        "accuracy": 0.9111,
+        "f1_macro": 0.9031,
+        "auc": 0.9716,
+        "real_called_ai": 0.0755,
+        "ai_called_real": 0.0957,
+        "uncertain_share": 0.0165,
+        "accuracy_when_sure": 0.9167,
+        "killswitch_on_real": 0.0225,
+        "killswitch_on_fake": 0.7572
+      }
+    },
+    "320_q90": {
+      "GAN (StyleGAN) vs FFHQ": {
+        "n_real": 1497,
+        "n_fake": 1500,
+        "accuracy": 0.9089,
+        "f1_macro": 0.9088,
+        "auc": 0.9705,
+        "real_called_ai": 0.1176,
+        "ai_called_real": 0.0647,
+        "uncertain_share": 0.0157,
+        "accuracy_when_sure": 0.9119,
+        "killswitch_on_real": 0.0294,
+        "killswitch_on_fake": 0.782
+      },
+      "Diffusion (Stable Diffusion + inpainting) vs wiki": {
+        "n_real": 1212,
+        "n_fake": 1302,
+        "accuracy": 0.8683,
+        "f1_macro": 0.8678,
+        "auc": 0.9492,
+        "real_called_ai": 0.1675,
+        "ai_called_real": 0.0983,
+        "uncertain_share": 0.0191,
+        "accuracy_when_sure": 0.8751,
+        "killswitch_on_real": 0.0487,
+        "killswitch_on_fake": 0.7765
+      },
+      "Face-swap (InsightFace) vs wiki": {
+        "n_real": 1212,
+        "n_fake": 1255,
+        "accuracy": 0.8391,
+        "f1_macro": 0.839,
+        "auc": 0.9242,
+        "real_called_ai": 0.1675,
+        "ai_called_real": 0.1546,
+        "uncertain_share": 0.0272,
+        "accuracy_when_sure": 0.8492,
+        "killswitch_on_real": 0.0487,
+        "killswitch_on_fake": 0.6861
+      },
+      "All": {
+        "n_real": 2709,
+        "n_fake": 5453,
+        "accuracy": 0.8868,
+        "f1_macro": 0.8742,
+        "auc": 0.9542,
+        "real_called_ai": 0.1399,
+        "ai_called_real": 0.0999,
+        "uncertain_share": 0.017,
+        "accuracy_when_sure": 0.8926,
+        "killswitch_on_real": 0.038,
+        "killswitch_on_fake": 0.7533
+      }
+    },
+    "160_q70": {
+      "GAN (StyleGAN) vs FFHQ": {
+        "n_real": 1500,
+        "n_fake": 1500,
+        "accuracy": 0.8837,
+        "f1_macro": 0.8836,
+        "auc": 0.9532,
+        "real_called_ai": 0.0967,
+        "ai_called_real": 0.136,
+        "uncertain_share": 0.0273,
+        "accuracy_when_sure": 0.892,
+        "killswitch_on_real": 0.0167,
+        "killswitch_on_fake": 0.5873
+      },
+      "Diffusion (Stable Diffusion + inpainting) vs wiki": {
+        "n_real": 745,
+        "n_fake": 920,
+        "accuracy": 0.8541,
+        "f1_macro": 0.8518,
+        "auc": 0.93,
+        "real_called_ai": 0.1826,
+        "ai_called_real": 0.1163,
+        "uncertain_share": 0.0204,
+        "accuracy_when_sure": 0.8584,
+        "killswitch_on_real": 0.055,
+        "killswitch_on_fake": 0.712
+      },
+      "Face-swap (InsightFace) vs wiki": {
+        "n_real": 745,
+        "n_fake": 843,
+        "accuracy": 0.806,
+        "f1_macro": 0.8057,
+        "auc": 0.8824,
+        "real_called_ai": 0.1826,
+        "ai_called_real": 0.204,
+        "uncertain_share": 0.0277,
+        "accuracy_when_sure": 0.8161,
+        "killswitch_on_real": 0.055,
+        "killswitch_on_fake": 0.5801
+      },
+      "All": {
+        "n_real": 2245,
+        "n_fake": 4452,
+        "accuracy": 0.8649,
+        "f1_macro": 0.8535,
+        "auc": 0.9406,
+        "real_called_ai": 0.1252,
+        "ai_called_real": 0.1402,
+        "uncertain_share": 0.0249,
+        "accuracy_when_sure": 0.8738,
+        "killswitch_on_real": 0.0294,
+        "killswitch_on_fake": 0.644
+      }
+    },
+    "128_q50": {
+      "GAN (StyleGAN) vs FFHQ": {
+        "n_real": 1499,
+        "n_fake": 1500,
+        "accuracy": 0.8396,
+        "f1_macro": 0.8393,
+        "auc": 0.9212,
+        "real_called_ai": 0.1181,
+        "ai_called_real": 0.2027,
+        "uncertain_share": 0.027,
+        "accuracy_when_sure": 0.8502,
+        "killswitch_on_real": 0.0133,
+        "killswitch_on_fake": 0.4687
+      },
+      "Diffusion (Stable Diffusion + inpainting) vs wiki": {
+        "n_real": 525,
+        "n_fake": 716,
+        "accuracy": 0.809,
+        "f1_macro": 0.8035,
+        "auc": 0.8909,
+        "real_called_ai": 0.2419,
+        "ai_called_real": 0.1536,
+        "uncertain_share": 0.0363,
+        "accuracy_when_sure": 0.8152,
+        "killswitch_on_real": 0.0724,
+        "killswitch_on_fake": 0.6439
+      },
+      "Face-swap (InsightFace) vs wiki": {
+        "n_real": 525,
+        "n_fake": 674,
+        "accuracy": 0.7773,
+        "f1_macro": 0.7744,
+        "auc": 0.8571,
+        "real_called_ai": 0.2419,
+        "ai_called_real": 0.2077,
+        "uncertain_share": 0.0434,
+        "accuracy_when_sure": 0.7847,
+        "killswitch_on_real": 0.0724,
+        "killswitch_on_fake": 0.5593
+      },
+      "All": {
+        "n_real": 2024,
+        "n_fake": 3880,
+        "accuracy": 0.8305,
+        "f1_macro": 0.8194,
+        "auc": 0.9132,
+        "real_called_ai": 0.1502,
+        "ai_called_real": 0.1796,
+        "uncertain_share": 0.0291,
+        "accuracy_when_sure": 0.839,
+        "killswitch_on_real": 0.0287,
+        "killswitch_on_fake": 0.5564
+      }
+    }
+  },
+  "face_gate": {
+    "ffhq": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1498,
+        "no_face": 2,
+        "face_too_small": 0
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1497,
+        "no_face": 3,
+        "face_too_small": 0
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 1500,
+        "no_face": 0,
+        "face_too_small": 0
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 1499,
+        "no_face": 1,
+        "face_too_small": 0
+      }
+    },
+    "wiki": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1390,
+        "no_face": 49,
+        "face_too_small": 61
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1212,
+        "no_face": 66,
+        "face_too_small": 222
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 745,
+        "no_face": 229,
+        "face_too_small": 526
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 525,
+        "no_face": 386,
+        "face_too_small": 589
+      }
+    },
+    "stylegan": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1500,
+        "no_face": 0,
+        "face_too_small": 0
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1500,
+        "no_face": 0,
+        "face_too_small": 0
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 1500,
+        "no_face": 0,
+        "face_too_small": 0
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 1500,
+        "no_face": 0,
+        "face_too_small": 0
+      }
+    },
+    "text2img": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1412,
+        "no_face": 82,
+        "face_too_small": 6
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1396,
+        "no_face": 82,
+        "face_too_small": 22
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 1189,
+        "no_face": 117,
+        "face_too_small": 194
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 990,
+        "no_face": 148,
+        "face_too_small": 362
+      }
+    },
+    "inpainting": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1385,
+        "no_face": 109,
+        "face_too_small": 6
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1302,
+        "no_face": 116,
+        "face_too_small": 82
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 920,
+        "no_face": 231,
+        "face_too_small": 349
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 716,
+        "no_face": 347,
+        "face_too_small": 437
+      }
+    },
+    "insight": {
+      "clean": {
+        "images": 1500,
+        "encoded": 1379,
+        "no_face": 91,
+        "face_too_small": 30
+      },
+      "320_q90": {
+        "images": 1500,
+        "encoded": 1255,
+        "no_face": 102,
+        "face_too_small": 143
+      },
+      "160_q70": {
+        "images": 1500,
+        "encoded": 843,
+        "no_face": 263,
+        "face_too_small": 394
+      },
+      "128_q50": {
+        "images": 1500,
+        "encoded": 674,
+        "no_face": 421,
+        "face_too_small": 405
+      }
+    }
+  }
+}

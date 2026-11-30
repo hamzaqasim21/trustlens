@@ -5,8 +5,13 @@
 #
 # Set up on a new machine, from the backend folder:
 #   python -m venv venv
-#   .\venv\Scripts\python.exe -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+#   .\venv\Scripts\python.exe -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
 #   .\venv\Scripts\python.exe -m pip install -r requirements.txt
+#   .\venv\Scripts\python.exe -m pip install --no-deps facenet-pytorch==2.6.0
+#
+# facenet-pytorch (the Deepfake Scanner's face detector) is installed with
+# --no-deps: its declared limits (torch<2.3, numpy<2) are out of date, and it
+# runs correctly on the versions here (tests/test_deepfake.py).
 #
 # torch is installed first, on its own line above, because the CPU-only build
 # comes from PyTorch's own server, not from PyPI (the PyPI build is ~2 GB larger
@@ -44,6 +49,11 @@ transformers==5.16.1
 tokenizers==0.23.1
 safetensors==0.8.0
 protobuf==7.35.1
+
+# Deepfake Scanner: CLIP image model (+ facenet-pytorch, see top)
+open_clip_torch==3.3.0
+timm==1.0.31
+ftfy==6.3.1
 
 # Reel audio transcription (browser extension)
 faster-whisper==1.2.1

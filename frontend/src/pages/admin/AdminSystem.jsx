@@ -154,6 +154,7 @@ function AdminSystem() {
                       engagement: 'Engagement Analyzer',
                       misinformation: 'Misinformation Classifier',
                       credential: 'Credential Extractor',
+                      deepfake: 'Deepfake Scanner (profile picture)',
                       other: 'Other',
                     }[k] || k}</td><td className="adm-num">{n}</td></tr>
                   ))}

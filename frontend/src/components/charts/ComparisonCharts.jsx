@@ -67,7 +67,7 @@ export function ModuleRadar({ series }) {
     />
   )
   return (
-    <ChartCard eyebrow="Radar chart" title="The four checks, overlaid" table={table}>
+    <ChartCard eyebrow="Radar chart" title="Every check, overlaid" table={table}>
       <ResponsiveContainer width="100%" height={320}>
         <RadarChart data={data} outerRadius="70%" margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
           <PolarGrid stroke={GRID} />

@@ -142,6 +142,7 @@ def fetch_instagram_profile(username: str) -> dict:
         "posts":             data.get("media_count", 0),
         "has_profile_pic":   bool(data.get("profile_pic_url")),
         "profile_pic_url":   data.get("profile_pic_url", "") or "",
+        "profile_pic_url_hd": _hd_picture(data),
         "bio_length":        len(data.get("biography", "") or ""),
         "biography":         data.get("biography", "") or "",
         "has_external_url":  bool(data.get("external_url")),
@@ -151,6 +152,19 @@ def fetch_instagram_profile(username: str) -> dict:
     }
 
     return profile_data
+
+
+def _hd_picture(data) -> str:
+    """The largest profile picture Instagram offers, if the reply has one.
+    profile_pic_url is only 150x150; the Deepfake Scanner judges a face
+    better at 320 px and up."""
+    info = data.get("hd_profile_pic_url_info")
+    if isinstance(info, dict) and info.get("url"):
+        return info["url"]
+    versions = [v for v in (data.get("hd_profile_pic_versions") or []) if isinstance(v, dict) and v.get("url")]
+    if versions:
+        return max(versions, key=lambda v: v.get("width") or 0)["url"]
+    return data.get("profile_pic_url_hd") or ""
 
 
 def audio_url_from_manifest(mpd) -> str:

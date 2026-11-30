@@ -5,12 +5,13 @@
 // and a table view).
 export const SERIES_COLORS = ['#833AB4', '#E1306C', '#F77737', '#405DE6']
 
-// The four checks that feed the Trust Score, in a fixed order so every
+// The five checks that feed the Trust Score, in a fixed order so every
 // chart and table lists them the same way.
 export const MODULE_LABEL = {
   fake_follower: 'Account authenticity',
   engagement: 'Engagement',
   misinformation: 'Misinformation',
   credential: 'Credentials',
+  deepfake: 'Profile picture',
 }
-export const MODULE_ORDER = ['fake_follower', 'engagement', 'misinformation', 'credential']
+export const MODULE_ORDER = ['fake_follower', 'engagement', 'misinformation', 'credential', 'deepfake']

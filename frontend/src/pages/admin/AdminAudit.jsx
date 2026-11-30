@@ -9,6 +9,7 @@ const MODULE_LABEL = {
   engagement: 'Engagement Analyzer',
   misinformation: 'Misinformation Classifier',
   credential: 'Credential Extractor',
+  deepfake: 'Deepfake Scanner (profile picture)',
   other: 'other',
 }
 

@@ -129,6 +129,14 @@ function buildSummary(result) {
     parts.push(`bio claims ${cred.claims_found.join(', ')} (${how})`)
   }
 
+  // Profile picture (Deepfake Scanner): only mentioned when it gave a verdict.
+  const df = result.deepfake_analysis
+  if (df && df.status === 'success' && (df.band === 'real' || df.band === 'fake')) {
+    parts.push(df.band === 'fake'
+      ? `the profile picture looks AI-generated (${Math.round(df.p_ai * 100)}%)`
+      : 'the profile picture looks like a real photo')
+  }
+
   const last = parts.pop()
   return `@${result.username} ${opening}: ${parts.join(', ')}, and ${last}.`
 }
@@ -141,8 +149,26 @@ const MODULES = {
   engagement: { title: 'Engagement', kind: 'RULES', kindTone: 'outline', swatch: 'rs-sw-blue' },
   misinformation: { title: 'Misinformation', kind: 'AI + RULES', kindTone: 'ink', swatch: 'rs-sw-pink' },
   credential: { title: 'Credential claims', kind: 'RULES', kindTone: 'outline', swatch: 'rs-sw-orange' },
+  deepfake: { title: 'Profile picture', kind: 'AI MODEL', kindTone: 'ink', swatch: 'rs-sw-teal' },
 }
-const MODULE_ORDER = ['fake_follower', 'engagement', 'misinformation', 'credential']
+const MODULE_ORDER = ['fake_follower', 'engagement', 'misinformation', 'credential', 'deepfake']
+
+// What the Deepfake Scanner found, in words (backend/deepfake_detector.py).
+function deepfakeView(df) {
+  if (!df) return { value: 'n/a', sub: 'not checked on this older scan', chip: null, tone: 'neutral' }
+  if (df.status === 'skipped') return { value: 'None', sub: 'the account has no profile picture', chip: null, tone: 'neutral' }
+  if (df.status !== 'success') return { value: 'n/a', sub: df.message || 'the picture couldn’t be checked', chip: 'Not checked', tone: 'neutral' }
+  switch (df.band) {
+    case 'fake':
+      return { value: `${Math.round(df.p_ai * 100)}% AI`, sub: 'the face looks AI-generated', chip: 'AI-generated face', tone: 'bad' }
+    case 'real':
+      return { value: `${Math.round((1 - df.p_ai) * 100)}% real`, sub: 'the face looks like a real photo', chip: 'Real photo', tone: 'ok' }
+    case 'uncertain':
+      return { value: 'Unsure', sub: df.message, chip: 'No verdict', tone: 'neutral' }
+    default:
+      return { value: 'No face', sub: 'logo, pet or scenery, so the AI-face check doesn’t apply', chip: null, tone: 'neutral' }
+  }
+}
 
 // The real 0-100 score each module contributed. Newer scans carry these
 // from the backend; older saved scans are rebuilt from the same fields the
@@ -176,7 +202,9 @@ function ScoreComposition({ result, onPick }) {
   }))
   const weighted = Math.round(rows.reduce((s, r) => s + (r.weight * r.score) / 100, 0) * 10) / 10
   const final = result.trust_score.trust_score
-  const capped = result.fake_follower_analysis.bot_percentage >= 85 && final < weighted
+  const killedBy = result.trust_score.killswitch
+    || (result.fake_follower_analysis.bot_percentage >= 85 ? 'fake_account' : null)
+  const capped = Boolean(killedBy) && final < weighted
 
   return (
     <div className="rs-comp">
@@ -208,14 +236,20 @@ function ScoreComposition({ result, onPick }) {
           <strong className="tl-mono">{weighted}</strong>
         </div>
       </div>
-      {capped && (
+      {capped && killedBy === 'fake_account' && (
         <p className="tl-alert tl-alert-bad rs-comp-note">
           The fake-account model is {result.fake_follower_analysis.bot_percentage}% sure this account itself is fake, which
           triggers the kill switch: the score is capped at 15 no matter how the other checks came out.
         </p>
       )}
+      {capped && killedBy === 'ai_face' && (
+        <p className="tl-alert tl-alert-bad rs-comp-note">
+          The profile picture is {Math.round(result.deepfake_analysis.p_ai * 100)}% likely an AI-generated face, which triggers
+          the kill switch: the score is capped at 15 no matter how the other checks came out.
+        </p>
+      )}
       <p className="rs-comp-foot">
-        Weights change from scan to scan: a check that couldn’t run (no text to read, no credential claimed) hands its
+        Weights change from scan to scan: a check that couldn’t run (no text to read, no credential claimed, no face in the picture) hands its
         share to the checks that did, so the weights always add up to 100% of real signal.
       </p>
     </div>
@@ -286,6 +320,7 @@ function ModuleCards({ result, onOpen }) {
   const misinfoRan = misinfo && misinfo.status === 'success'
   const credClaimed = cred && cred.claims_found && cred.claims_found.length > 0
   const credCheck = credentialCheck(cred)
+  const df = deepfakeView(result.deepfake_analysis)
 
   return (
     <div className="rs-mods">
@@ -339,6 +374,18 @@ function ModuleCards({ result, onOpen }) {
           chipTone={credClaimed ? credCheck.tone : 'neutral'}
           weight={weights.credential}
           inactive={!credClaimed || !credCheck.scored}
+          onOpen={onOpen}
+        />
+      </Reveal>
+      <Reveal delay={320}>
+        <ModuleCard
+          id="deepfake"
+          value={df.value}
+          sub={df.sub}
+          chip={df.chip}
+          chipTone={df.tone}
+          weight={weights.deepfake}
+          inactive={!('deepfake' in weights)}
           onOpen={onOpen}
         />
       </Reveal>
@@ -406,6 +453,8 @@ function ScoreBreakdown({ result }) {
 
   const ffScore = Math.round(100 - ff.bot_percentage)
   const misinfoScore = misinfoApplicable ? Math.round(100 - misinfo.risk_score) : null
+  const df = result.deepfake_analysis
+  const deepfakeScored = 'deepfake' in weights
   const setAside = uncorroboratedScamLabels(misinfoSources)
 
   return (
@@ -500,9 +549,32 @@ function ScoreBreakdown({ result }) {
           : 'No professional credential claims (such as "Dr.", "CFA", "MBBS") were found in the bio, so its weight went to the checks that did run rather than guessing a score.')}
       />
 
+      <BreakdownModule
+        id="deepfake"
+        title="Profile picture (Deepfake Scanner)"
+        score={deepfakeScored ? Math.round(100 - df.image_risk) : null}
+        weight={weights.deepfake ?? 0}
+        badgeText={deepfakeScored ? deepfakeView(df).chip : null}
+        badgeTone={deepfakeView(df).tone}
+        explanation={deepfakeScored
+          ? 'A face detector finds the face in the profile picture, a pretrained image model (CLIP) turns it into numbers, and our ' +
+            'own classifier, trained on about 39,000 real and AI-made faces (StyleGAN, Stable Diffusion, inpainting, face-swaps), judges ' +
+            `whether it is AI-generated: ${Math.round(df.p_ai * 100)}% likely here. A real photo reused by a fake account still ` +
+            'looks real to this check; catching that needs a reverse image search.'
+          : null}
+        metrics={deepfakeScored ? [
+          ['Likelihood AI-generated', `${Math.round(df.p_ai * 1000) / 10}%`],
+          ['Face size judged', `${df.face_size} px`],
+          ['Picture size', `${df.image_size} px`],
+          ['Kill switch', df.killswitch ? 'Triggered' : (df.killswitch_available ? 'Not triggered' : 'Off (not earned in testing)')],
+        ] : []}
+        inactiveNote={deepfakeScored ? null :
+          `The profile picture wasn’t scored: ${deepfakeView(df).sub}. Its weight went to the checks that did run rather than guessing a score.`}
+      />
+
       <p className="rs-bd-foot">
-        Deepfake Scanner and Follower Spike Detection are in the original scope document’s weight table but aren’t built
-        yet. They’re not part of this calculation at all, not even at a placeholder value.
+        Follower Spike Detection is in the original scope document’s weight table but isn’t built. It’s not part of this
+        calculation at all, not even at a placeholder value.
       </p>
     </div>
   )
@@ -522,6 +594,9 @@ function ScanLog({ result }) {
     ['Texts read for misinformation', String((result.misinformation_sources || []).length)],
     ...(result.video_transcription
       ? [['Reels listened to', `${result.video_transcription.reels_listened} of ${result.video_transcription.reels_with_sound} with sound`]]
+      : []),
+    ...(result.deepfake_analysis
+      ? [['Profile picture', deepfakeView(result.deepfake_analysis).chip || deepfakeView(result.deepfake_analysis).value]]
       : []),
     ['Instagram verification', result.is_verified ? 'Verified account' : 'Not verified'],
   ]
@@ -775,7 +850,7 @@ function ResultView({ result }) {
         <div className="tl-wrap">
           <div className="rs-sec-head">
             <div>
-              <span className="tl-eyebrow">Four checks</span>
+              <span className="tl-eyebrow">{result.deepfake_analysis ? 'Five checks' : 'Four checks'}</span>
               <h2 className="tl-display rs-sec-title">Where the score<br />came from.</h2>
             </div>
             <ScanLog result={result} />

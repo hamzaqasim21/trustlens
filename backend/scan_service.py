@@ -33,6 +33,7 @@ from data_ingestion import (  # noqa: E402
     ProfileNotFoundError,
 )
 import video_transcriber  # noqa: E402
+import deepfake_detector  # noqa: E402
 from credential_extractor import calculate_credential_confidence  # noqa: E402
 from database import ScanHistory  # noqa: E402
 
@@ -192,12 +193,34 @@ def _transcription_section(reel_media, heard, focus=None):
     }
 
 
-def analyze_username(username: str, focus=None, transcribe=None) -> dict:
+PICTURE_TIME_BUDGET = 25.0    # seconds the scan waits for the profile-picture check
+
+
+def _picture_result(future) -> dict:
+    """The deepfake scanner's answer, with the kill-switch decided here so
+    trust_score.py only has to obey it."""
+    try:
+        out = future.result(timeout=PICTURE_TIME_BUDGET)
+    except FutureTimeout:
+        return {"status": "error", "band": None, "image_risk": None, "killswitch": False,
+                "message": "The profile-picture check took too long and was skipped."}
+    except Exception as e:
+        return {"status": "error", "band": None, "image_risk": None, "killswitch": False,
+                "message": f"The profile-picture check failed: {type(e).__name__}"}
+    out = dict(out)
+    out["killswitch_available"] = deepfake_detector.killswitch_enabled()
+    out["killswitch"] = bool(out["killswitch_available"] and out.get("band") == "fake"
+                             and (out.get("p_ai") or 0) >= deepfake_detector.killswitch_threshold())
+    return out
+
+
+def analyze_username(username: str, focus=None, transcribe=None, scan_picture=None) -> dict:
     """Fetch the account and run all the modules. No database access.
 
     `focus` is a submitted post/reel (from fetch_media_data): it is always
     listened to and its caption always checked, even if it is older than the
-    12 most recent posts. `transcribe` replaces the speech model in tests."""
+    12 most recent posts. `transcribe` replaces the speech model in tests,
+    `scan_picture` the deepfake scanner."""
     # Profile and engagement data don't depend on each other, so both
     # RapidAPI calls run at the same time instead of one after the other.
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -213,6 +236,15 @@ def analyze_username(username: str, focus=None, transcribe=None) -> dict:
             engagement_data = engagement_future.result()
         except Exception as e:
             raise ScanFailed(f"Could not fetch engagement data: {e}", "network")
+
+    # Module 7 (Deepfake Scanner) checks the profile picture in the
+    # background too: download from Instagram's CDN (no API request), face
+    # gate, CLIP, our classifier. The larger HD picture is used when the
+    # profile reply has one; Instagram's default is only 150x150.
+    picture_pool = ThreadPoolExecutor(max_workers=1)
+    picture_future = picture_pool.submit(
+        scan_picture or deepfake_detector.analyze_profile_picture,
+        profile.get("profile_pic_url_hd") or profile.get("profile_pic_url") or "")
 
     # Module 12 starts listening now, while the other checks run. The reel
     # links expire within hours, so they are taken out of what gets stored.
@@ -360,11 +392,15 @@ def analyze_username(username: str, focus=None, transcribe=None) -> dict:
             "message": "No bio, caption or clear reel speech was available to classify",
         }
 
+    deepfake_result = _picture_result(picture_future)
+    picture_pool.shutdown(wait=False)
+
     trust_result = calculate_trust_score(
         fake_result["bot_percentage"],
         engagement_result["engagement_score"],
         misinfo_result,
         credential_result,
+        deepfake_result,
     )
 
     result = {
@@ -380,6 +416,7 @@ def analyze_username(username: str, focus=None, transcribe=None) -> dict:
         "misinformation_analysis": misinfo_result,
         "misinformation_sources": misinfo_sources,
         "video_transcription": transcription,
+        "deepfake_analysis": deepfake_result,
         "trust_score": trust_result,
     }
     if focus:
@@ -411,6 +448,8 @@ def save_scan(db, user_id, result, source="web"):
             bot_percentage=result["fake_follower_analysis"].get("bot_percentage"),
             engagement_score=result["engagement_analysis"].get("engagement_score"),
             misinformation_flag=result["misinformation_analysis"].get("misinformation_flag"),
+            deepfake_band=(result.get("deepfake_analysis") or {}).get("band"),
+            deepfake_image_risk=(result.get("deepfake_analysis") or {}).get("image_risk"),
             raw_result=json.dumps(result),
             source=source if source in SOURCES else "web",
         )
