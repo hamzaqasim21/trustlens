@@ -62,7 +62,11 @@ def compare_pdf(data: dict, user: User = Depends(get_current_user), db: Session 
     ids = data.get("scan_ids") or []
     if not isinstance(ids, list) or not 2 <= len(ids) <= 4:
         raise HTTPException(400, "A comparison report needs 2 to 4 scans.")
-    results = [load_result(_own_scan(db, user, int(i))) for i in ids]
+    try:
+        ids = [int(i) for i in ids]
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Scan ids must be numbers.")
+    results = [load_result(_own_scan(db, user, i)) for i in ids]
     name = "_vs_".join(r["username"] for r in results)[:120]
     return _pdf(comparison_pdf(results), f"trustlens_compare_{name}.pdf")
 

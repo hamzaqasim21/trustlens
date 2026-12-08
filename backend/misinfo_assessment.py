@@ -89,6 +89,10 @@ LABEL_PRECISION = {
 # text carrying one is scored as clearly risky even if the model disagreed.
 HARD_FLAG_RISK_FLOOR = 85
 
+# A text whose top AI label was set aside is only flagged if the labels left
+# over still add up to a real risk (the module's own midpoint).
+SET_ASIDE_FLAG_RISK = 50
+
 
 def assess_text(text, classify):
     """Assess one bio or caption.
@@ -131,6 +135,12 @@ def assess_text(text, classify):
         too_short = len(real_words(text)) < MIN_WORDS
         if too_short:
             category, risk = "credible", 0
+        elif model_category in NEEDS_RED_FLAG and risk < SET_ASIDE_FLAG_RISK:
+            # Found 2026-12-08: once the top label is set aside, the runner-up
+            # can be a label with ~0% probability (garyvee's bio: "clickbait",
+            # risk 0). Reporting it as a flag contradicted the risk score, so
+            # the leftover label only counts if it is itself risky.
+            category = "credible"
         if too_short and model_category != "credible":
             note = (f"Too short for the AI to judge on its own (fewer than {MIN_WORDS} real words), "
                     "and no concrete scam pattern was found, so it wasn't counted.")

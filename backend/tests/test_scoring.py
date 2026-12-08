@@ -132,6 +132,27 @@ def test_promo_caption_labelled_scam_without_red_flag_is_not_counted():
     assert "wasn't counted" in r["note"]
 
 
+def test_set_aside_label_does_not_leave_a_near_zero_runner_up_flagged():
+    """Real case 2026-12-08 (garyvee's bio): financial_scam 99% set aside, the
+    runner-up was clickbait at ~1%, which used to be reported as a flag with
+    risk 0, so the Comparison page counted '1 flag' on a clean account."""
+    r = assess_text("Chief Heart Officer of VaynerMedia, investor and dad, building brands since 2009",
+                    fake_model("financial_scam", credible=0.004, financial=0.986,
+                               other={"sensational_clickbait": 0.01}))
+    assert r["misinformation_flag"] is False
+    assert r["primary_category"] == "credible"
+    assert r["risk_score"] < 5
+
+
+def test_set_aside_fix_changes_only_the_label_not_the_risk():
+    """The leftover clickbait share still counts in the risk, as before."""
+    r = assess_text("You won't believe what happened next at the big launch event tonight",
+                    fake_model("financial_scam", credible=0.0, financial=0.6,
+                               other={"sensational_clickbait": 0.4}))
+    assert r["risk_score"] == round(100 * 0.4 * 0.60)
+    assert r["misinformation_flag"] is False
+
+
 def test_scam_with_hard_red_flag_is_counted():
     r = assess_text("GUARANTEED 300% profit in 7 days, only 3 slots left",
                     fake_model("financial_scam", credible=0.0, financial=1.0))
