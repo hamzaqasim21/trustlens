@@ -86,9 +86,11 @@ async def _cached(key: str, ttl: float, fetch) -> dict:
         try:
             try:
                 data = await asyncio.to_thread(fetch)
-            except Exception:
-                # RapidAPI occasionally returns an incomplete answer (seen:
-                # a profile with no follower count) that is fine a second later.
+            except TimeoutError:
+                # Only a network stall is retried here: RapidAPI doesn't charge
+                # for those. Every answered request IS charged, even "not found"
+                # or an incomplete reply, and retrying those used to burn the
+                # free plan's 20 a month in a few reels (found 2026-12-09).
                 await asyncio.sleep(1)
                 data = await asyncio.to_thread(fetch)
             result = {"available": True, **data}

@@ -94,3 +94,51 @@ def test_private_or_empty_account_still_reads_as_no_posts(monkeypatch, no_wait):
     _script(monkeypatch, [FakeResponse({"posts": [], "pagination_token": None})])
     e = di.fetch_engagement_data("private.person")
     assert e["posts_analyzed"] == 0 and e["reel_media"] == []
+
+
+# --------------------------------------------------------------------------- #
+# RapidAPI monthly quota used up (real reply, 2026-12-09)
+# --------------------------------------------------------------------------- #
+class _Reply:
+    def __init__(self, status, body, headers=None):
+        self.status_code, self._body, self.headers = status, body, headers or {}
+
+    def json(self):
+        return self._body
+
+
+QUOTA_REPLY = {"message": "You have exceeded the MONTHLY quota for Requests on your current plan, BASIC."}
+
+
+def test_quota_used_up_gives_a_plain_message_not_status_429(monkeypatch):
+    monkeypatch.setattr(di, "_quota_out_until", 0.0)
+    calls = []
+
+    def fake_post(*a, **k):
+        calls.append(1)
+        return _Reply(429, QUOTA_REPLY, {"X-RateLimit-Requests-Reset": str(3 * 86400)})
+    monkeypatch.setattr(di.requests, "post", fake_post)
+    with pytest.raises(di.QuotaExceededError) as e:
+        di.fetch_instagram_profile("someone")
+    assert "monthly request limit is used up" in str(e.value) and "3 days" in str(e.value)
+    assert "429" not in str(e.value)
+    # Later calls fail at once, without asking RapidAPI again.
+    with pytest.raises(di.QuotaExceededError):
+        di.fetch_engagement_data("someone")
+    assert len(calls) == 1
+
+
+def test_media_not_found_reply_is_not_retried(monkeypatch):
+    """Each answered request is charged; the provider's 'Media data not found'
+    reply used to be asked twice per reel."""
+    monkeypatch.setattr(di, "_quota_out_until", 0.0)
+    calls = []
+
+    def fake_get(*a, **k):
+        calls.append(1)
+        return _Reply(200, {"error": "Media data not found. Try again later."})
+    monkeypatch.setattr(di.requests, "get", fake_get)
+    with pytest.raises(Exception) as e:
+        di.fetch_media_data("ABCdef123")
+    assert "Media data not found" in str(e.value)
+    assert len(calls) == 1

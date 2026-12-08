@@ -182,12 +182,26 @@ def test_unheard_reel_still_warns_when_flags_fired():
     assert v["coverage"]["partial"] is False
 
 
-def test_photo_post_without_account_data_can_still_be_clean():
-    """Instagram does not render follower counts in the feed, so requiring the
-    account signal would turn every feed post grey and make the badge useless."""
+def test_post_without_account_data_says_content_fine_but_is_not_green():
+    """Changed 2026-12-09. This used to stay green ("Looks OK") with no account
+    data, from when the extension couldn't fetch accounts at all. It now fetches
+    the poster's account on every scan, so a missing account means that check
+    failed - and a green all-clear (seen: "Content only 99" while RapidAPI's
+    quota was used up) told the viewer more than was checked."""
     v = build_verdict(classification(), {"available": False, "error": "no profile data"},
                       {}, "A nice photo of my lunch", ["caption"], is_reel=False)
-    assert v["level"] == "clean"
+    assert v["level"] == "unknown"
+    assert v["headline"] == "Content looks fine, account not checked"
+    assert v["content"]["level"] == "clean"          # the content result itself is kept
+
+
+def test_scam_content_still_warns_when_the_account_is_unchecked():
+    scam = classification(category="financial_scam", risk=100,
+                          flags=[{"type": "financial_promise", "severity": "high"},
+                                 {"type": "impossible_claim", "severity": "high"}])
+    v = build_verdict(scam, {"available": False, "error": "no profile data"},
+                      {}, "GUARANTEED 300% profit in 7 days", ["caption"], is_reel=False)
+    assert v["level"] == "danger"
 
 
 def test_classifier_down_is_reported_not_hidden():

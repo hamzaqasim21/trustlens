@@ -330,7 +330,16 @@ def _listen_once(url: str, code: str, on_screen: bool, progress, started: float)
         text, converted = ul.repair_script(ul.clean(" ".join(kept)), language)
         mean_lp = sum(logprobs) / len(logprobs) if logprobs else -9.0
         reliable = bool(text) and lang_p >= 0.5 and mean_lp > -1.0
+        # Honest label for Urdu (2026-12-09, a real reel came out with garbled
+        # words): the fast "base" model gets the gist of Urdu but many words
+        # wrong. The website measured "small" as better for Urdu, but it is too
+        # slow / heavy for the extension on this laptop. So say so on the badge.
+        quality_note = None
+        if reliable and language in ("ur", "hi") and MODEL_SIZE in ("tiny", "base"):
+            quality_note = ("Rough transcript: the fast speech model used here often gets Urdu "
+                            "words wrong, so read it for the gist, not word for word.")
         return {
+            "quality_note": quality_note,
             "available": True,
             "text": text,
             "no_speech": not text,

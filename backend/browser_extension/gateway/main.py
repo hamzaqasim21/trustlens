@@ -461,7 +461,10 @@ def _apply_trust_score(verdict: dict, account: dict, profile: dict, eng: dict,
         # The account couldn't be checked, so the website's engine can't run.
         # Show the content module's own score, labelled as such, or nothing —
         # never the old fixed band.
-        if misinfo is not None:
+        # A content-only number is shown only when it WARNS (a scam caption is
+        # a scam whoever posted it). A reassuring content-only number like
+        # "99" read as a Trust Score for an account that was never checked.
+        if misinfo is not None and verdict["level"] in ("caution", "warning", "danger"):
             content = 100 - float(misinfo.get("risk_score") or 0)
             cap = scoring._CAP.get(verdict["level"])
             if cap is not None:
@@ -518,29 +521,19 @@ async def _listen(code: str, video_url, page_url: str, on_screen: bool = True) -
 
 @app.post("/warm")
 async def warm(req: WarmRequest):
-    """Get a reel ready to scan without scanning it: remember its data and
-    fetch its poster's profile and recent-post engagement. Network only — no
-    model runs, nothing is listened to. The extension calls this when you've
-    stayed on a reel for a couple of seconds, so if you then press "Scan this
-    reel" the answer is almost immediate. Returns at once."""
+    """Get a reel ready to scan without scanning it: remember the reel data
+    Instagram's own page already gave us. Free: no RapidAPI request, no model.
+
+    Changed 2026-12-09: this used to also fetch the poster's profile and recent
+    posts from RapidAPI (plus a post lookup that the provider has been failing
+    since October) whenever you stayed on a reel for 2.5 s - about 2-6 paid
+    requests per reel you merely looked at. On the free plan (20 a month) that
+    used the whole month up in a few reels. RapidAPI is now only used when you
+    press "Scan this reel"."""
     code = instagram_data.shortcode_from(req.page_url)
     item = instagram_data.clean_page_media(req.media)
     if item and item["code"] == code:
         instagram_data.seed_media(item)
-
-    async def run():
-        author = (req.username or "").strip().lstrip("@")
-        if code:
-            media = await instagram_data.get_media(code)
-            if media.get("available"):
-                author = media.get("username") or author
-        if author:
-            await asyncio.gather(instagram_data.get_profile(author),
-                                 instagram_data.get_engagement(author))
-
-    task = asyncio.create_task(run())
-    _background.add(task)
-    task.add_done_callback(_background.discard)
     return {"warming": code}
 
 

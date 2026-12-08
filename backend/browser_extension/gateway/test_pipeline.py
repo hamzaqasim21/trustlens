@@ -440,17 +440,58 @@ def test_default_model_addresses_prefer_the_shared_website_copy(monkeypatch):
         ["http://127.0.0.1:8001", "http://w"]
 
 
-def test_warm_fetches_data_but_never_runs_a_model(api, fakes):
+def test_warm_spends_no_rapidapi_requests_and_runs_no_model(api, fakes):
+    """Found 2026-12-09: warming fetched profile + posts (+ a post lookup) from
+    RapidAPI for every reel you paused on, and used up the free plan's 20
+    requests a month without a single Scan press. Now it only keeps the page's
+    own (free) data."""
     instagram_data._cache.clear()
-    r = api.post("/warm", json={"page_url": REEL, "username": "real_creator"}).json()
+    page = dict(MEDIA, code="ABCdef123")
+    r = api.post("/warm", json={"page_url": REEL, "username": "real_creator", "media": page}).json()
     assert r["warming"] == "ABCdef123"
     import time as _t
-    for _ in range(50):
-        if fakes.get("engagement"):
-            break
-        _t.sleep(0.02)
-    assert fakes["profile"] == ["real_creator"] and fakes["engagement"] == ["real_creator"]
+    _t.sleep(0.2)
+    assert fakes["profile"] == [] and not fakes.get("engagement") and not fakes.get("rapidapi_media")
     assert fakes["listen"] == 0 and fakes["predict"] == [] and fakes["classify"] == []
+
+
+def test_unchecked_account_never_gives_a_reassuring_score(api, fakes, monkeypatch):
+    """Real badge 2026-12-09: account fetch failed (RapidAPI quota), content
+    clean -> green 'Looks OK - Nothing suspicious found' and 'Content only 99'."""
+    async def no_profile(username):
+        return {"available": False, "error": "The Instagram data service's monthly request "
+                                             "limit is used up (RapidAPI plan quota). It resets in about 3 days."}
+    monkeypatch.setattr(instagram_data, "get_profile", no_profile)
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True, "transcribe": True}).json()
+    assert v["level"] == "unknown"
+    assert v["score"] is None and v["score_label"] == "Not scored"
+    assert v["headline"] == "Content looks fine, account not checked"
+    assert v["coverage"]["account_missing"] is True
+    assert any("monthly request limit" in n for n in v["not_checked"])
+    assert not any(r.startswith("No scam patterns found") for r in v["reasons"])
+
+
+def test_only_network_stalls_are_retried_never_answered_requests(monkeypatch):
+    """Every answered RapidAPI request is charged, even 'not found'."""
+    import asyncio
+    calls = []
+
+    def refused():
+        calls.append(1)
+        raise data_ingestion.ProfileNotFoundError("no such account")
+    instagram_data._cache.clear()
+    out = asyncio.run(instagram_data._cached("profile:x", 60, refused))
+    assert out["available"] is False and len(calls) == 1
+
+    calls.clear()
+
+    def stalled_then_ok():
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError("stall")
+        return {"followers": 1}
+    out = asyncio.run(instagram_data._cached("profile:y", 60, stalled_then_ok))
+    assert out["available"] is True and len(calls) == 2
 
 
 def test_audio_track_is_heard_first_and_the_video_is_the_fallback(monkeypatch):

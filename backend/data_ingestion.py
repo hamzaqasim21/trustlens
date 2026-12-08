@@ -27,6 +27,57 @@ class ProfileNotFoundError(Exception):
     pass
 
 
+class QuotaExceededError(Exception):
+    """RapidAPI refused because this month's request allowance is used up.
+    Not a bug and not the username's fault, so it gets its own plain message."""
+    pass
+
+
+# When RapidAPI says the monthly quota is used up, remember until when, so
+# later calls fail at once with the same clear message instead of each waiting
+# on the network for a refusal (refused requests aren't charged, just slow).
+_quota_out_until = 0.0
+
+
+def _quota_message(seconds_left: float) -> str:
+    days = seconds_left / 86400
+    when = (f"in about {round(days)} day{'s' if round(days) != 1 else ''}" if days >= 1
+            else f"in about {max(1, round(seconds_left / 3600))} hour(s)")
+    return ("The Instagram data service's monthly request limit is used up "
+            f"(RapidAPI plan quota). It resets {when}.")
+
+
+def _check_quota():
+    left = _quota_out_until - time.time()
+    if left > 0:
+        raise QuotaExceededError(_quota_message(left))
+
+
+def _http_error(response, label) -> Exception:
+    """A readable error for a non-200 reply. The old message was just
+    "failed with status 429", which hid RapidAPI's own reason."""
+    global _quota_out_until
+    try:
+        message = str((response.json() or {}).get("message") or "")
+    except ValueError:
+        message = ""
+    if response.status_code == 429 and re.search(r"quota", message, re.I):
+        try:
+            reset = float(response.headers.get("X-RateLimit-Requests-Reset") or 3600)
+        except ValueError:
+            reset = 3600.0
+        _quota_out_until = time.time() + reset
+        return QuotaExceededError(_quota_message(reset))
+    if response.status_code == 429:
+        return Exception(f"{label} is limiting requests right now (too many in a short time). "
+                         "Please try again in a minute.")
+    if response.status_code in (401, 403):
+        return Exception(f"{label} refused the API key ({response.status_code}): "
+                         f"{message or 'check RAPIDAPI_KEY in backend/.env and the RapidAPI subscription'}")
+    return Exception(f"{label} failed with status {response.status_code}"
+                     + (f": {message}" if message else ""))
+
+
 def _post_with_retry(url, headers, payload, timeout, label):
     """One retry on a timeout/connection error before giving up.
 
@@ -99,6 +150,7 @@ def fetch_instagram_profile(username: str) -> dict:
     Calls RapidAPI's Instagram Scraper to get real profile data,
     then converts it into the exact fields our AI model needs.
     """
+    _check_quota()
 
     headers = {
         "content-type": "application/x-www-form-urlencoded",
@@ -113,7 +165,7 @@ def fetch_instagram_profile(username: str) -> dict:
     response, data = _post_json_patiently(RAPIDAPI_URL, headers, payload, 20, "Instagram")
 
     if response.status_code != 200:
-        raise Exception(f"Instagram API failed with status {response.status_code}")
+        raise _http_error(response, "Instagram")
 
     # A missing account comes back as HTTP 200 with {"error": "...does not
     # exist..."}. Reading that with .get(..., 0) used to turn it into a profile
@@ -229,6 +281,7 @@ def fetch_engagement_data(username: str, amount: int = 12) -> dict:
     Fetches recent posts and calculates real average likes/comments
     for engagement analysis. Also returns post codes for comment analysis.
     """
+    _check_quota()
     POSTS_URL = f"https://{RAPIDAPI_HOST}/get_ig_user_posts.php"
 
     headers = {
@@ -246,7 +299,7 @@ def fetch_engagement_data(username: str, amount: int = 12) -> dict:
     response, data = _post_json_patiently(POSTS_URL, headers, payload, 20, "Instagram posts API")
 
     if response.status_code != 200:
-        raise Exception(f"Posts fetch failed with status {response.status_code}")
+        raise _http_error(response, "Instagram posts API")
 
     # An error reply used to be read as "this account has no posts", which
     # quietly turned engagement into "not measured". Say what happened instead.
@@ -324,6 +377,7 @@ def fetch_media_data(media_code: str) -> dict:
     Used by the browser extension: the real caption, the real poster and the
     direct video file come from here instead of being guessed from the page.
     """
+    _check_quota()
     MEDIA_URL = f"https://{RAPIDAPI_HOST}/get_media_data_v2.php"
 
     headers = {
@@ -343,18 +397,15 @@ def fetch_media_data(media_code: str) -> dict:
         except requests.exceptions.RequestException as e:
             raise Exception(f"Could not reach Instagram media API: {e}")
         if response.status_code != 200:
-            raise Exception(f"Media fetch failed with status {response.status_code}")
+            raise _http_error(response, "Instagram media API")
         try:
             data = response.json()
         except ValueError:
             data = None
-        if isinstance(data, dict) and data.get("code"):
-            break
-        # Seen on 2026-10-21: the provider answered {"error": "Media data not
-        # found. Try again later."} for every post for a while. One retry,
-        # then report what the provider actually said.
-        if attempt == 0:
-            time.sleep(1.5)
+        # Seen since 2026-10-21: the provider answers {"error": "Media data not
+        # found. Try again later."} for every post. That answer is a charged
+        # request, so it is NOT retried (it used to be, costing 2 per reel).
+        break
     if not isinstance(data, dict) or not data.get("code"):
         said = data.get("error") if isinstance(data, dict) else None
         raise Exception(f"Instagram's data service didn't return this post"
@@ -392,6 +443,7 @@ def fetch_post_comments(media_code: str, sort_order: str = "popular") -> list:
     """
     Fetches comments for a single post, returns list of comment text strings.
     """
+    _check_quota()
     COMMENTS_URL = f"https://{RAPIDAPI_HOST}/get_post_comments.php"
 
     headers = {

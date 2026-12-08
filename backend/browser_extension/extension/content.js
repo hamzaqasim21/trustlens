@@ -368,6 +368,7 @@ TL.ui = (function () {
         bits.push(`Heard the first ${Math.round(tr.listened_seconds)}s of a ${len} video`);
       }
       if (tr.engine) bits.push("Transcribed by " + tr.engine + (tr.via ? " from the " + tr.via : ""));
+      if (tr.quality_note) bits.push(tr.quality_note);
       if (tr.is_reliable === false) bits.push("unclear audio, so not used for the score");
       else if (tr.not_counted && tr.not_counted_reason) bits.push("Not used for the score: " + tr.not_counted_reason);
       if (bits.length) box.appendChild(el("div", "tl-transcript-meta", bits.join(" · ")));
