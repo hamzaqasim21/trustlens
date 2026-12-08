@@ -27,6 +27,7 @@ from auth import (
     hash_password, verify_password, create_token, get_current_user,
     EMAIL_RE, MAX_PASSWORD_BYTES, password_strength_error,
     generate_verification_code, VERIFICATION_CODE_EXPIRES_MINUTES,
+    login_attempts, code_attempts, too_many_attempts_message,
 )
 from email_service import send_verification_code, email_configured
 from admin import router as admin_router, APPEAL_SLA_HOURS
@@ -283,9 +284,15 @@ def login(data: dict, db: Session = Depends(get_db)):
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
+    # Brute-force guard: 5 wrong passwords for one email -> wait 15 minutes.
+    blocked = login_attempts.seconds_blocked(email)
+    if blocked:
+        raise HTTPException(429, too_many_attempts_message(blocked))
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(password, user.password_hash):
+        login_attempts.fail(email)
         raise HTTPException(401, "Incorrect email or password")
+    login_attempts.clear(email)
 
     # Only revealed after the password is proven correct, so this can't be
     # used to probe which emails belong to suspended accounts.
@@ -315,10 +322,17 @@ def verify_email(data: dict, db: Session = Depends(get_db)):
     email = (data.get("email") or "").strip().lower()
     code = (data.get("code") or "").strip()
 
+    # Brute-force guard: 5 wrong codes for one email -> every unused code for
+    # it is cancelled and the user waits 15 minutes, then logs in to get a
+    # new one. A 6-digit code can't be guessed in 5 tries (1 in 200,000).
+    blocked = code_attempts.seconds_blocked(email)
+    if blocked:
+        raise HTTPException(429, too_many_attempts_message(blocked))
     user = db.query(User).filter(User.email == email).first()
     # Same "don't leak which part was wrong" principle as password login.
     generic_error = HTTPException(401, "Incorrect or expired code")
     if not user:
+        code_attempts.fail(email)
         raise generic_error
 
     verification_code = (
@@ -328,7 +342,12 @@ def verify_email(data: dict, db: Session = Depends(get_db)):
         .first()
     )
     if not verification_code or verification_code.expires_at < datetime.utcnow():
+        if code_attempts.fail(email):
+            db.query(VerificationCode).filter(VerificationCode.user_id == user.id,
+                                              VerificationCode.used == False).update({"used": True})
+            db.commit()
         raise generic_error
+    code_attempts.clear(email)
 
     if user.is_active is False:
         raise HTTPException(403, "This account has been suspended. Contact the TrustLens team if you think this is a mistake.")

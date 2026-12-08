@@ -145,3 +145,54 @@ def test_admin_cannot_delete_their_own_account():
     db = SessionLocal()
     assert db.query(User).filter(User.id == uid).first() is not None
     db.close()
+
+
+# --------------------------------------------------------------------------- #
+# Brute-force guard (2026-12-09)
+# --------------------------------------------------------------------------- #
+def test_five_wrong_passwords_block_that_email_for_a_while():
+    _make_user("guess.me@example.com")
+    for _ in range(5):
+        r = client.post("/login", json={"email": "guess.me@example.com", "password": "wrong-guess-1"})
+        assert r.status_code == 401
+    r = client.post("/login", json={"email": "guess.me@example.com", "password": PASSWORD})
+    assert r.status_code == 429 and "Too many wrong attempts" in r.json()["detail"]
+    # Another account is not affected.
+    _make_user("someone.else@example.com")
+    assert client.post("/login", json={"email": "someone.else@example.com",
+                                       "password": PASSWORD}).status_code == 200
+
+
+def test_a_correct_password_resets_the_count():
+    _make_user("typo.prone@example.com")
+    for _ in range(4):
+        client.post("/login", json={"email": "typo.prone@example.com", "password": "nope-1234"})
+    assert client.post("/login", json={"email": "typo.prone@example.com",
+                                       "password": PASSWORD}).status_code == 200
+    for _ in range(4):
+        client.post("/login", json={"email": "typo.prone@example.com", "password": "nope-1234"})
+    assert client.post("/login", json={"email": "typo.prone@example.com",
+                                       "password": PASSWORD}).status_code == 200
+
+
+def test_five_wrong_codes_cancel_the_code():
+    from database import VerificationCode
+    from datetime import datetime, timedelta
+    db = SessionLocal()
+    user = User(full_name="New", email="new.signup@example.com", password_hash=hash_password(PASSWORD),
+                email_verified=False, is_active=True)
+    db.add(user)
+    db.commit()
+    db.add(VerificationCode(user_id=user.id, code="481516",
+                            expires_at=datetime.utcnow() + timedelta(minutes=10)))
+    db.commit()
+    db.close()
+    for guess in ["000000", "111111", "222222", "333333", "444444"]:
+        r = client.post("/verify-email", json={"email": "new.signup@example.com", "code": guess})
+        assert r.status_code == 401
+    # Even the right code no longer works: the guesser is locked out.
+    r = client.post("/verify-email", json={"email": "new.signup@example.com", "code": "481516"})
+    assert r.status_code == 429
+    db = SessionLocal()
+    assert db.query(VerificationCode).filter(VerificationCode.code == "481516").first().used is True
+    db.close()

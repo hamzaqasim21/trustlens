@@ -65,6 +65,59 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_PASSWORD_BYTES = 72
 
 
+class AttemptLimiter:
+    """Stops guessing (added 2026-12-09). After `max_fails` wrong attempts on
+    one email within `window` seconds, that email is blocked until the oldest
+    wrong attempt is `window` seconds old. Without this a script could try
+    every 6-digit code (1,000,000) or a password list without limit.
+
+    Kept in memory, so a backend restart clears it - fine for one server; a
+    deployment with several servers would keep it in a shared store (Redis)."""
+
+    def __init__(self, max_fails: int = 5, window: int = 15 * 60):
+        import threading
+        self.max_fails, self.window = max_fails, window
+        self._fails: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, key: str, now: float) -> list[float]:
+        recent = [t for t in self._fails.get(key, []) if now - t < self.window]
+        self._fails[key] = recent
+        return recent
+
+    def seconds_blocked(self, key: str) -> int:
+        import time
+        now = time.time()
+        with self._lock:
+            recent = self._recent(key, now)
+            if len(recent) < self.max_fails:
+                return 0
+            return int(self.window - (now - recent[0])) + 1
+
+    def fail(self, key: str) -> bool:
+        """Record a wrong attempt; True if that one used up the allowance."""
+        import time
+        now = time.time()
+        with self._lock:
+            recent = self._recent(key, now)
+            recent.append(now)
+            return len(recent) >= self.max_fails
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._fails.pop(key, None)
+
+
+login_attempts = AttemptLimiter()
+code_attempts = AttemptLimiter()
+
+
+def too_many_attempts_message(seconds: int) -> str:
+    minutes = max(1, round(seconds / 60))
+    return (f"Too many wrong attempts. For your account's safety, please wait "
+            f"{minutes} minute{'s' if minutes != 1 else ''} and try again.")
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 

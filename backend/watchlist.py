@@ -20,6 +20,7 @@
 # RapidAPI quota or slow a live demo. WATCHLIST_RECHECK_HOURS=0 turns it off.
 
 import os
+import re
 import threading
 import time
 from datetime import datetime, timedelta
@@ -173,7 +174,7 @@ def list_watchlist(user: User = Depends(get_current_user), db: Session = Depends
 @router.post("/watchlist")
 def add_to_watchlist(data: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     username = _clean(data.get("username"))
-    if not username or len(username) > 30:
+    if not re.fullmatch(r"[a-z0-9._]{1,30}", username):
         raise HTTPException(400, "Enter a valid Instagram username.")
     existing = (db.query(WatchedAccount)
                 .filter(WatchedAccount.user_id == user.id, WatchedAccount.username == username).first())

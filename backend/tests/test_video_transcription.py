@@ -378,3 +378,15 @@ def test_speech_in_untrained_languages_is_shown_but_not_scored(pipeline):
     assert "assessment" not in items["es1"]               # no untrusted label displayed
     assert items["en1"]["counted"]
     assert result["misinformation_analysis"]["primary_category"] == "credible"
+
+
+def test_scan_box_refuses_anything_that_is_not_an_instagram_username():
+    """Checked on the server, not only in the browser (2026-12-09): SQL, HTML,
+    paths and over-long names never reach RapidAPI (a paid request)."""
+    for bad in ["nasa' OR '1'='1", "<img src=x onerror=alert(1)>", "../../etc/passwd",
+                "a" * 31, "two words", "drop;table"]:
+        with pytest.raises(scan_service.ScanFailed) as e:
+            scan_service.parse_scan_input(bad)
+        assert e.value.kind == "invalid"
+    assert scan_service.parse_scan_input("@lahore.eats") == ("username", "lahore.eats")
+    assert scan_service.parse_scan_input("natgeo_travel.1") == ("username", "natgeo_travel.1")

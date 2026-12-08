@@ -70,6 +70,7 @@ class ScanFailed(Exception):
 # --------------------------------------------------------------------------- #
 _POST_LINK = re.compile(r"instagram\.com/(?:[A-Za-z0-9._]+/)?(?:reels?|p|tv)/([A-Za-z0-9_-]{5,40})", re.I)
 _PROFILE_LINK = re.compile(r"instagram\.com/(?:stories/)?([A-Za-z0-9._]{1,30})/", re.I)
+VALID_USERNAME = re.compile(r"[A-Za-z0-9._]{1,30}")
 _NOT_PROFILES = {"explore", "accounts", "direct", "stories", "reels", "reel", "p", "tv",
                  "about", "developer", "legal"}
 
@@ -94,7 +95,15 @@ def parse_scan_input(text):
         if m and m.group(1).lower() not in _NOT_PROFILES:
             return "username", m.group(1)
         raise ScanFailed("That Instagram link isn't a profile, post or reel link.", "invalid")
-    return "username", text.lstrip("@").strip()
+    name = text.lstrip("@").strip()
+    # Checked on the server too, not only in the browser (2026-12-09): anyone
+    # can call the API directly. Instagram usernames are 1-30 letters, digits,
+    # dots and underscores, so anything else (SQL, HTML, paths, spaces) is
+    # refused here, before a paid RapidAPI request is spent on it.
+    if not VALID_USERNAME.fullmatch(name):
+        raise ScanFailed("That isn't a valid Instagram username. Usernames use only letters, "
+                         "numbers, dots and underscores (up to 30 characters).", "invalid")
+    return "username", name
 
 
 # --------------------------------------------------------------------------- #
