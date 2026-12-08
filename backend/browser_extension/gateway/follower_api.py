@@ -50,7 +50,7 @@ def _find_backend_dir() -> Path:
 # over there is picked up here with no drift between the two.
 BACKEND_DIR = _find_backend_dir()
 if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+    sys.path.append(str(BACKEND_DIR))   # after the gateway's own files: both folders have a main.py
 
 _IMPORT_ERROR: str | None = None
 try:

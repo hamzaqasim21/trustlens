@@ -184,6 +184,38 @@ async def _predict_account(features: dict) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Deepfake Scanner on the poster's profile picture (website backend, :8000)
+# --------------------------------------------------------------------------- #
+# The website scores this as its fifth check; the badge does too, so the two
+# give the same number. The model lives only in the website backend (CLIP is
+# large), so a missing website means the picture is simply not checked.
+_picture_cache: dict[str, dict] = {}
+WEBSITE = "http://127.0.0.1:8000"
+
+
+async def check_picture(url: str) -> dict:
+    if not url:
+        return {"status": "skipped", "band": None, "image_risk": None, "killswitch": False}
+    key = url.split("?")[0] + "|" + ("150" if "s150x150" in url else "hd")
+    if key in _picture_cache:
+        return dict(_picture_cache[key])
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(f"{WEBSITE}/ext/picture", json={"url": url})
+        r.raise_for_status()
+        data = r.json()
+    except Exception as exc:
+        log.warning("Profile-picture check unavailable: %s", exc)
+        return {"status": "error", "band": None, "image_risk": None, "killswitch": False,
+                "message": "the profile-picture check needs the TrustLens website backend running"}
+    if data.get("status") == "success":
+        if len(_picture_cache) > 500:
+            _picture_cache.pop(next(iter(_picture_cache)))
+        _picture_cache[key] = data
+    return data
+
+
+# --------------------------------------------------------------------------- #
 # Health
 # --------------------------------------------------------------------------- #
 async def health_report() -> dict:

@@ -32,6 +32,11 @@ import scoring
 from analyzer import build_verdict
 from config import settings
 from explain import explain as build_explanation
+from misinfo_assessment import assess_text  # type: ignore  (backend/, via instagram_data)
+
+# Speech the misinformation model can judge: it was trained and tested only on
+# English and Urdu (same rule as the website's scan_service.SCORED_LANGUAGES).
+SCORED_LANGUAGES = {"en", "ur"}
 
 logging.basicConfig(
     level=logging.INFO,
@@ -260,6 +265,7 @@ async def _analyze(req: AnalyzeRequest):
         eng_task = asyncio.create_task(instagram_data.get_engagement(author))
     account_task = None
     account_source = None
+    picture_task = None
     page_account = req.account is not None and (
         not author or req.account.username.lower() == author.lower())
     if page_account:
@@ -275,6 +281,8 @@ async def _analyze(req: AnalyzeRequest):
             profile = await instagram_data.get_profile(author)
         timings["account_data"] = round(time.monotonic() - t0, 2)
         if profile.get("available"):
+            picture_task = asyncio.create_task(clients.check_picture(
+                profile.get("profile_pic_url_hd") or profile.get("profile_pic_url") or ""))
             features = AccountFeatures(**instagram_data.account_features(profile))
             account_task = asyncio.create_task(
                 clients.predict_account(_account_payload(features)))
@@ -314,14 +322,20 @@ async def _analyze(req: AnalyzeRequest):
         parts.append(req.on_screen_text.strip())
         sources.append("on_screen_text")
     heard_text = (transcript.get("text") or "").strip() if transcript.get("available") else ""
-    if heard_text and transcript.get("is_reliable"):
+    if heard_text and transcript.get("is_reliable") and transcript.get("language") in SCORED_LANGUAGES:
         parts.append(heard_text)
         sources.append("speech")
     elif heard_text:
         # Measured: on a music/crowd reel the speech model "heard" words it was
         # only 28% sure of the language of, and those invented words were then
         # scored as political content. Unclear speech is shown, never scored.
+        # And, as on the website (scan_service.SCORED_LANGUAGES), speech in a
+        # language the classifier never learned is shown but not scored.
         transcript["not_counted"] = True
+        transcript["not_counted_reason"] = (
+            "the speech was unclear (often music or noise)" if not transcript.get("is_reliable") else
+            f"the misinformation model was only trained on English and Urdu, not "
+            f"{transcript.get('language_name') or 'this language'}")
     bio = (profile.get("biography") or "").strip() if profile.get("available") else ""
     if bio:
         parts.append(bio)
@@ -338,6 +352,23 @@ async def _analyze(req: AnalyzeRequest):
     # these go one after another rather than piling up at once.
     per_source = list(zip(sources, parts))
     results = [await clients.classify_text(t) for _, t in per_source]
+    # Urdu speech: the classifier called ordinary Pakistani reels "Urdu
+    # misinformation" at 99% (measured 2026-10-21), so that label only counts
+    # with a red flag behind it (the website's scan_service._unbacked_urdu_label).
+    for i, (src, text) in enumerate(per_source):
+        if src == "speech" and transcript.get("language") == "ur" and results[i].get("model_result"):
+            judged = assess_text(text, lambda _t, m=results[i]["model_result"]: m)
+            if judged.get("misinformation_flag") and not judged.get("red_flags"):
+                transcript["not_counted"] = True
+                transcript["not_counted_reason"] = (
+                    "the misinformation model gave this Urdu speech a warning label with no red flag to "
+                    "back it; on ordinary Pakistani reels it does that to normal conversation")
+                per_source.pop(i)
+                results.pop(i)
+                sources.remove("speech")
+                parts.remove(text)
+                text_used = "\n\n".join(parts).strip()
+                break
     texts_checked = [(src, t, r) for (src, t), r in zip(per_source, results)]
     classification = _combine(results)
     timings["models"] = round(time.monotonic() - t0, 2)
@@ -358,7 +389,8 @@ async def _analyze(req: AnalyzeRequest):
         verdict["transcript"] = transcript
     eng = await eng_task if eng_task is not None else {"available": False}
     cred = await asyncio.to_thread(scoring.credential, profile)
-    _apply_trust_score(verdict, account, profile, eng, texts_checked, cred)
+    picture = await picture_task if picture_task is not None else None
+    _apply_trust_score(verdict, account, profile, eng, texts_checked, cred, picture)
 
     verdict["coverage"]["listening"] = bool(transcript.get("in_progress"))
     verdict["coverage"]["can_listen"] = bool(
@@ -413,12 +445,16 @@ def _combine(results: list) -> dict:
 
 
 def _apply_trust_score(verdict: dict, account: dict, profile: dict, eng: dict,
-                       texts_checked: list, cred: dict | None = None) -> None:
+                       texts_checked: list, cred: dict | None = None,
+                       picture: dict | None = None) -> None:
     """Replace the badge's number with the website's Trust Score engine."""
+    if picture is not None:
+        verdict["profile_picture"] = {k: picture.get(k) for k in (
+            "status", "band", "p_ai", "message", "killswitch")}
     if verdict["coverage"].get("partial"):
         return   # a reel whose audio hasn't been heard yet gets no number yet
     misinfo = scoring.misinformation(texts_checked)
-    ts = scoring.trust_score(account, profile, eng, misinfo, verdict["level"], cred)
+    ts = scoring.trust_score(account, profile, eng, misinfo, verdict["level"], cred, picture)
     if cred and cred.get("claims_found"):
         verdict["credential"] = cred
     if ts is None:

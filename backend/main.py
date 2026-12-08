@@ -95,6 +95,20 @@ try:
 except Exception as _exc:  # the website itself must still start
     print(f"[TrustLens] Browser-extension model services not mounted: {_exc}")
 
+
+@app.post("/ext/picture")
+def ext_picture(data: dict):
+    """The Deepfake Scanner for the browser extension's badge: the poster's
+    profile picture, judged by this process's already-loaded model, with the
+    kill-switch decided exactly as a website scan decides it. Local use only
+    (the gateway on 127.0.0.1:8100 calls it)."""
+    import deepfake_detector
+    from concurrent.futures import Future
+    from scan_service import _picture_result
+    done = Future()
+    done.set_result(deepfake_detector.analyze_profile_picture((data or {}).get("url") or ""))
+    return _picture_result(done)
+
 app.include_router(admin_router)
 app.include_router(watchlist.router)
 app.include_router(insights.router)

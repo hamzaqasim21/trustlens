@@ -1,8 +1,9 @@
 # TrustLens Browser Extension (Module 11)
 
-A Chrome extension that checks Instagram posts as you scroll. No uploading, no
-pasting links. It reads whatever the page is currently rendering, sends it to the
-three TrustLens models, and draws a verdict badge over the page. A "Why?" button
+A Chrome extension that checks Instagram posts and reels while you browse. A small
+badge sits on the post or reel in view. Press **Scan this reel** and it shows a 0–100
+Trust Score worked out by **the website's own Trust Score engine and models**, so the
+badge and the website give the same answer for the same account. A **Why?** button
 explains the result in plain English.
 
 From the scope document, §6.11:
@@ -11,82 +12,95 @@ From the scope document, §6.11:
 > warning badges overlaid on Instagram profiles and posts as the user scrolls,
 > without leaving the platform."*
 
+Originally built by Ali Ahmad. Rewired into this repo and kept in step with the
+website (latest: 2026-12-08).
+
 ---
 
-## What it does
+## What it checks
 
-| On screen | What happens |
-|---|---|
-| A post scrolls into view | Caption and image alt-text are read from the DOM, classified, badged |
-| A reel is open | Same, plus a "Listen to audio" button that runs Whisper on the speech, re-checks, and prints the transcript |
-| A profile page is open | Follower / following / post counts get scored by the fake-account model |
-| You press "Why?" | Gemini turns the collected evidence into 2-4 sentences |
+| Check | How | Same as the website? |
+|---|---|---|
+| Account authenticity | the website's Random Forest on the poster's profile | yes, the same loaded model |
+| Engagement | the poster's last 12 posts against HypeAuditor 2026 industry medians | yes |
+| This post's content | caption, reel speech and bio through the misinformation model + red-flag rules | yes, `misinfo_assessment.py` |
+| Credential claims | a doctor claim checked in the PMDC / US NPI registers | yes |
+| Profile picture | the Deepfake Scanner on the poster's picture | yes, the website's model via `/ext/picture` |
+| Reel speech | first 45 s heard with Whisper `base`; Urdu rules; only English and Urdu speech is scored | yes, same rules |
 
-Nothing leaves the machine. Every service runs on `127.0.0.1`.
+A check that can't run (no picture, no face, speech unclear or in another
+language) is left out and its weight goes to the others. It is never filled in
+with a guessed number, and the badge says what wasn't checked.
 
 ---
 
 ## Architecture
 
 ```
-Instagram page (live DOM)
-   │  content script reads caption, alt-text, profile stats, reel URL
-   ▼
-TrustLens Gateway  :8100        ← the only thing the extension talks to
-   ├─→ Post checker    :8001    /check-text     → category + red flags
-   ├─→ Account model   :8002    /predict-account→ bot / fake probability
-   ├─→ Transcriber     :8000    /transcribe/url → spoken text (reels, on demand)
-   └─→ Gemini                                   → the "Why?" explanation
+Instagram page (your logged-in Chrome)
+   |  page_hook.js reads the reel data Instagram's own page already loaded
+   |  content.js draws the badge
+   v
+Gateway  127.0.0.1:8100   (gateway/main.py)  <- the only thing the extension calls
+   |-- Instagram data: the page's own data first, RapidAPI if missing (same key as the website)
+   |-- reel audio: downloads only the first 45 s, Whisper base on the CPU
+   |-- Gemini: the "Why?" explanation (rule-based wording if there's no key)
+   v
+TrustLens website backend  127.0.0.1:8000   (backend/main.py)
+      /ext/classifier  misinformation model (XLM-RoBERTa)
+      /ext/account     fake-account model (Random Forest)
+      /ext/picture     Deepfake Scanner (CLIP + our classifier)
 ```
 
-The extension talks to the gateway and nothing else. Three reasons we built it
-that way instead of calling the models directly from the content script:
-
-1. The Gemini key stays on the machine. An extension ships its source to every
-   user who installs it, so a key inside it is a published key.
-2. One contract. The extension posts what it scraped and gets one verdict back.
-   Ports and module internals can change without touching extension code.
-3. The three models stay independent. Nothing here modifies them. The gateway
-   calls their existing endpoints, so each one still runs and demos on its own.
+The models are loaded **once**, in the website backend, and shared with the
+extension. Two copies of every model used to run Windows out of memory.
 
 ---
 
 ## Running it
 
-A note on paths before anything else. This was built on a Windows machine with
-the four TrustLens modules sitting side by side:
+You need: the backend's `venv` set up (see `backend/requirements.txt`), Google Chrome,
+and an Instagram account to log in with.
+
+**1. Start the services.** Open a terminal in VS Code and run:
 
 ```
-D:\trustlens-extension        this repo (extension + gateway)
-D:\video-to-text transcriber  Module 12, the Whisper service
-D:\trustlens_post_checker     the misinformation classifier
-D:\trustlens-fake-follower-detection   the account model
+cd D:\trustlens\backend\browser_extension
+powershell -ExecutionPolicy Bypass -File start_all.ps1
 ```
 
-Every path in this README and in `start_all.ps1` assumes that layout. If yours
-differs, the three directories are declared as variables at the top of
-`start_all.ps1`, and the gateway reads its module URLs from environment variables
-listed in `gateway/.env.example`. Those are the only two places to change.
+This opens one window for the website backend (port 8000) and one for the gateway
+(port 8100). If the website backend is already running, it is reused. Wait about
+30–60 seconds while the models load. **After any code change, close those windows
+and run this again**, because a running backend keeps the old code.
 
-```bash
-powershell -ExecutionPolicy Bypass -File D:\trustlens-extension\start_all.ps1
-```
+**2. Load the extension into Chrome** (once):
 
-Four windows open, one per service. Wait about 30 seconds (the classifier loads a
-1 GB model) then check <http://127.0.0.1:8100/health>.
+1. Open `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. Click **Load unpacked** and choose `D:\trustlens\backend\browser_extension\extension`
+   (the inner `extension` folder)
+4. Pin it: click the puzzle-piece icon, then the pin next to TrustLens
 
-Loading the extension: Chrome → `chrome://extensions` → turn on Developer mode →
-Load unpacked → pick `D:\trustlens-extension\extension`. Note that's the inner
-`extension` folder, not the repo root. Then open Instagram.
+If it was loaded before, press its **reload** arrow on `chrome://extensions`.
 
-If you want to see it work without installing anything in Chrome, serve the
-folder and open the demo page. It hits the same gateway over the same code path:
+**3. Check it's connected.** Click the TrustLens icon. Every dot should be green.
+Yellow "loading…" means wait a little longer. Red means that part isn't running.
+You can also open <http://127.0.0.1:8100/health> in the browser.
 
-```bash
-cd "D:\trustlens-extension\extension" && py -3 -m http.server 8777
-```
+**4. Use it.** Open <https://www.instagram.com>, log in, and open a reel. Tabs opened
+before the extension was loaded need a refresh. Press **Scan this reel** on the badge.
+The account and caption verdict comes first, then the speech once the reel has been
+heard (a few seconds). Click the badge to expand it, and press **Why?** for an
+explanation.
 
-Then <http://127.0.0.1:8777/demo.html>.
+**API quota:** each new creator costs about 2 RapidAPI requests (profile + recent
+posts). Repeats are cached for an hour. On the free plan (20 a month) test with a
+handful of reels, not a long scroll. "Check every reel automatically" in the popup
+uses more.
+
+**Without Instagram:** `start_all.ps1`, then open <http://127.0.0.1:8100/docs> to
+call `/analyze` by hand.
 
 ### Gemini key
 
@@ -197,11 +211,10 @@ The transcriber already reports precise progress (`Transcribing 26s / 56s`, 52%)
 The gateway relays it at `GET /progress?page_url=…` and the badge polls that every
 1.5s, showing stage, percentage, a bar, and elapsed time.
 
-Budget for roughly 6x realtime on CPU, not 1x. The transcriber's own README
-measures 1-1.8x, but that's with nothing else running. Here four services share
-two cores, so Whisper is competing with a 1 GB XLM-RoBERTa model. A 56-second reel
-took 371 seconds. The free Colab GPU path (`ASR_BACKEND=remote`) removes that
-problem and improves Urdu accuracy at the same time. See [GPU_SETUP.md](GPU_SETUP.md).
+Measured on this laptop (2026-12-08): the first 45 s of a reel transcribes in about
+5-8 s with Whisper `base` on the CPU (a 12 s English clip: 8 s, transcript word-perfect).
+Before the switch to the in-gateway `base` model and audio-only downloads, a
+56-second reel took six minutes.
 
 ---
 
@@ -255,22 +268,21 @@ Profile stats are only readable while a profile page is open, since the feed
 doesn't render another user's follower count. Everywhere else the account check is
 reported as not performed.
 
-### Reels: avoiding the `blob:` problem
+### Reels: where the audio comes from
 
-Instagram plays reels through Media Source Extensions, so the `<video>` element's
-`src` is a `blob:` URL that only exists inside that page. A server can't fetch it.
-Pulling the real CDN URL out of the network layer is possible but fragile.
+A reel's `<video>` element plays a `blob:` URL that can't be downloaded. Instead
+`page_hook.js` reads the reel data Instagram's own page already fetched (the same
+format RapidAPI returns), including the **audio-only** track (about 0.5 MB a minute)
+and the video file. The gateway checks those links are on Instagram's CDN, downloads
+only the bytes for the first 45 seconds, and transcribes them in-process with
+faster-whisper `base`. If the page data isn't there, RapidAPI supplies the same
+fields. No cookies or yt-dlp are involved.
 
-We sidestep it. The extension reads the reel's *page* URL and hands that to the
-transcriber's `/transcribe/url`, which downloads it with yt-dlp and the project's
-`cookies.txt`. That path was already working against real Instagram reels, and no
-media bytes ever cross the page boundary.
+### Why reels are scanned on demand
 
-### Why reel audio is opt-in
-
-Whisper `small` on CPU runs at about realtime, so a 60-second reel is a 60-second
-wait. Transcribing automatically while someone scrolls would be unusable, so each
-reel badge carries a button instead.
+Each new creator costs RapidAPI requests, and listening takes a few seconds of CPU.
+So by default a reel waits for **Scan this reel**. The popup's "Check every reel
+automatically" mode pre-checks as you scroll.
 
 ---
 
@@ -286,8 +298,10 @@ reel badge carries a button instead.
   explanation.
 - **The extension only ever calls `127.0.0.1:8100`.** No analytics, no third-party
   host, no key in shipped code.
-- **Cookies are never forwarded.** The transcriber uses its own local
-  `cookies.txt`. The extension doesn't read or send session data.
+- **Cookies are never forwarded.** The extension doesn't read or send session data.
+  Reel data the page provides is checked before use: shortcode and username formats,
+  and media links must be https on Instagram's own CDN, so a page can't make the
+  gateway fetch an arbitrary address.
 
 ---
 
@@ -296,74 +310,63 @@ reel badge carries a button instead.
 ```
 extension/
   manifest.json    MV3 manifest
+  page_hook.js     runs in the page: reads the reel data Instagram already loaded
   state.js         settings + the per-post cache
   parser.js        pure parsing (counts, URLs, captions); no DOM, unit-tested
   instagram.js     DOM reading: post, caption, author, profile stats
-  api.js           the only network code; talks to :8100 and nothing else
-  observer.js      picks the post in view; MutationObserver + SPA navigation
-  content.js       badge rendering, "Why?" button, analysis driver
-  background.js    MV3 service worker; toolbar status dot
-  popup.html/js    on/off, service status, "check what's on screen"
+  api.js           talks to the gateway (through background.js)
+  observer.js      picks the post in view; follows reel swipes
+  content.js       badge rendering, "Scan this reel", "Why?", analysis driver
+  background.js    MV3 service worker; relays calls to 127.0.0.1:8100
+  popup.html/js    on/off, auto-check mode, service status dots
   styles.css       badge styling, light + dark
-  demo.html        runs the real gateway without installing anything
-  preview_states.html  every badge state, for eyeballing CSS
-  test_parser.html 37 parser tests, run in a browser
-  mock_test.html   observer tests against a simulated Instagram DOM
+  demo.html, preview_states.html, test_parser.html, mock_test.html  browser-side checks
 
 gateway/
-  main.py          /analyze, /explain, /progress
-  clients.py       calls the three modules; degrades instead of failing
-  analyzer.py      the verdict ladder described above
-  explain.py       Gemini plus the rule-based fallback
-  follower_api.py  thin REST wrapper around the Streamlit-only account model
-  config.py        env-driven settings
-  test_analyzer.py 20 tests on the verdict logic
+  main.py            /analyze, /explain, /progress, /warm, /prefetch, /health
+  instagram_data.py  reel + profile + engagement, page data first, RapidAPI fallback, cached
+  reel_audio.py      download the first 45 s and transcribe (Urdu rules from backend/urdu_language.py)
+  scoring.py         the badge's number = backend/trust_score.py, fed like the website
+  analyzer.py        the colour ladder (red flags lead, the AI label corroborates)
+  clients.py         calls the website backend's /ext services; degrades, never crashes
+  explain.py         Gemini plus the rule-based fallback
+  post_checker_api.py, follower_api.py  the two model services (mounted by backend/main.py)
+  config.py          env-driven settings
+  test_*.py          72 tests
 ```
 
 ---
 
 ## Testing
 
-```bash
-cd D:\trustlens-extension\gateway && py -3 -m pytest test_analyzer.py -q
+```
+cd D:\trustlens\backend\browser_extension\gateway
+..\..\venv\Scripts\python.exe -m pytest -q
 ```
 
-20 tests, no network, under a second.
-
-The browser-side tests run in a browser on purpose, so they exercise the files
-exactly as Chrome executes them. Serve the extension folder and open:
-
-- `test_parser.html`, 37 assertions. Includes the Urdu / Arabic / Devanagari digit
-  handling that would otherwise zero out a follower count on a localised page.
-- `mock_test.html`, observer behaviour against a fake Instagram DOM. It asserts
-  the React-safety invariant (no badge ever inside an `<article>`) and simulates
-  the feed recycling its article nodes, which is what produced the badge flood
-  before.
-
-Both print PASS/FAIL in the page and in the tab title.
+72 tests, no network, a few seconds. They never contact a running backend. The
+browser-side tests (`test_parser.html`, `mock_test.html`) run in a browser: serve
+the `extension` folder and open them.
 
 ---
 
 ## Known limitations
 
-- **All four services need to be running.** The popup shows a dot per service, so
-  a missing one is obvious. Any module being down disables only its own part of
-  the verdict.
-- **The category model is still weak.** This module contains the damage, it
-  doesn't fix it. A real fix needs Instagram-register training data. See the post
-  checker's `AUDIT.md`.
-- **Profile stats need a profile page open.** Instagram doesn't render another
-  user's follower count in the feed.
-- **Instagram DOM changes will eventually break a selector.** Avoiding CSS classes
-  makes that much rarer, not impossible. A broken selector shows up as "No caption
-  found" rather than a wrong verdict.
-- **Urdu transcription works but is rough.** It has now run end-to-end on live
-  reels and correctly detects `ur`, but with `small` on CPU the confidence sits
-  around 0.39 and the text is partly garbled. `large-v3` on the Colab GPU is a
-  large improvement; don't demo Urdu accuracy on the CPU path.
-- **The Colab tunnel expires.** Free Colab stops after roughly 90 minutes idle and
-  the URL dies with it. Re-run the notebook and point at the new URL with
-  `scripts/use_gpu.py`.
+- **Instagram only.** The scope also mentions TikTok. `manifest.json` matches
+  instagram.com only.
+- **Needs the website backend running.** The models live there. Without it the
+  popup shows red dots and the badge says which checks couldn't run.
+- **RapidAPI quota.** Each new creator costs about 2 requests. RapidAPI's single-post
+  lookup has been failing provider-side since 2026-10-21, so reel data comes from
+  Instagram's own page data. If Instagram changes that format, reels whose data
+  can't be read show "couldn't fetch".
+- **The misinformation model is still the weak link.** The red-flag layer and the
+  2026-12-08 rules contain its false alarms (see `backend/evaluation/REPORT.md`).
+  A real fix needs Instagram-style training data.
+- **Urdu transcription with Whisper `base` is understandable but rough.** Urdu
+  speech is shown, and only scored when a red flag backs the model's label.
+- **Instagram DOM changes will eventually break a selector.** A broken selector
+  shows up as "couldn't read this post", not as a wrong verdict.
 
 ---
 

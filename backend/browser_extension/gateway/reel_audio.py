@@ -24,6 +24,9 @@ from pathlib import Path
 
 import requests
 
+import instagram_data  # noqa: F401  (puts backend/ on sys.path)
+import urdu_language as ul  # the website's Urdu rules (backend/urdu_language.py)
+
 log = logging.getLogger(__name__)
 
 # "base" measured on this PC: an 82s reel in 4.5s using ~1.6 GB. "small" took
@@ -278,14 +281,28 @@ def _listen_once(url: str, code: str, on_screen: bool, progress, started: float)
             progress(8, "Listening…")
         model = _get_model()
 
+        # Same steps as the website (backend/video_transcriber.py), so a reel
+        # is heard the same way in both: language first, with the Urdu rule
+        # (Whisper labels most Pakistani speech "Hindi"; it is written out in
+        # Urdu script), then one decoding pass in that language.
+        from faster_whisper import decode_audio
+        audio = decode_audio(path, sampling_rate=16000)[: int(MAX_AUDIO_SECONDS * 16000)]
+        try:
+            _, _, all_probs = model.detect_language(
+                audio=audio, vad_filter=True, language_detection_segments=2)
+            decision = ul.decide_language(dict(all_probs or []))
+        except Exception:                  # no speech to detect a language from
+            decision = ul.decide_language({})
         segments, info = model.transcribe(
-            path,
+            audio,
+            language=decision["language"],
             beam_size=1,
+            temperature=0.0,               # one pass; unclear audio is graded "rough" instead
             vad_filter=True,               # skip music/silence instead of inventing words
             condition_on_previous_text=False,
-            clip_timestamps=[0, MAX_AUDIO_SECONDS],
+            initial_prompt=ul.initial_prompt_for(decision["language"]),
         )
-        duration = min(float(info.duration or 0.0), MAX_AUDIO_SECONDS) or 1.0
+        duration = min(len(audio) / 16000, MAX_AUDIO_SECONDS) or 1.0
 
         kept: list[str] = []
         logprobs: list[float] = []
@@ -298,22 +315,29 @@ def _listen_once(url: str, code: str, on_screen: bool, progress, started: float)
             # words that aren't there. Drop segments it itself doubts.
             if seg.no_speech_prob > 0.6 and seg.avg_logprob < -0.8:
                 continue
+            if seg.compression_ratio > 2.4:   # a repetition loop, not speech
+                continue
             text = seg.text.strip()
             if text:
                 kept.append(text)
                 logprobs.append(seg.avg_logprob)
             pct = 10 + int(88 * min(1.0, seg.end / duration))
-            progress(pct, f"Listening… {int(seg.end)}s / {int(duration)}s")
+            # Whisper's last timestamp can overshoot the clip; never show "18s / 12s".
+            progress(pct, f"Listening… {int(min(seg.end, duration))}s / {int(duration)}s")
 
-        text = " ".join(kept).strip()
+        language = decision["language"] or info.language
+        lang_p = float(decision["probability"] if decision["language"] else (info.language_probability or 0.0))
+        text, converted = ul.repair_script(ul.clean(" ".join(kept)), language)
         mean_lp = sum(logprobs) / len(logprobs) if logprobs else -9.0
-        lang_p = float(info.language_probability or 0.0)
         reliable = bool(text) and lang_p >= 0.5 and mean_lp > -1.0
         return {
             "available": True,
             "text": text,
             "no_speech": not text,
-            "language": info.language,
+            "language": language,
+            "language_name": ul.language_name(language),
+            "language_note": decision["reason"],
+            "script_converted": converted,
             "confidence": round(lang_p, 3),
             "quality": "good" if reliable else ("none" if not text else "rough"),
             "is_reliable": reliable,

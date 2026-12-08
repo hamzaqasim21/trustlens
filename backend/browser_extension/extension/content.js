@@ -302,6 +302,16 @@ TL.ui = (function () {
         chip.appendChild(el("div", "tl-account-stats",
           `Engagement ${acct.engagement_rate}% over recent posts (${acct.engagement_status})`));
       }
+      // The Deepfake Scanner on the poster's profile picture (same model as
+      // the website). Only shown when it actually reached a verdict.
+      const pic = verdict.profile_picture || {};
+      if (pic.status === "success" && pic.band) {
+        const text = pic.band === "fake" ? `Profile picture looks AI-generated (${Math.round(pic.p_ai * 100)}%)`
+          : pic.band === "real" ? "Profile picture looks like a real photo"
+          : pic.band === "uncertain" ? "Profile picture: no clear verdict, not scored"
+          : "Profile picture has no face, so it isn't checked";
+        chip.appendChild(el("div", "tl-account-stats", text));
+      }
       badge.appendChild(chip);
     }
     if (typeof post.likes === "number") {
@@ -341,12 +351,14 @@ TL.ui = (function () {
           `The speech model's unsure guess, ignored: “${tr.text.trim().slice(0, 140)}”`));
       } else {
         box.appendChild(el("div", "tl-transcript-head", "What the video said"));
-        box.appendChild(el("div", "tl-transcript-body", tr.text.trim()));
+        const body = el("div", "tl-transcript-body", tr.text.trim());
+        body.dir = "auto";            // Urdu reads right to left
+        box.appendChild(body);
       }
 
       const bits = [];
       if (tr.language) {
-        bits.push("Language: " + String(tr.language).toUpperCase() +
+        bits.push("Language: " + (tr.language_name || String(tr.language).toUpperCase()) +
           (typeof tr.confidence === "number"
             ? ` (${Math.round(tr.confidence * 100)}% sure of the language)` : ""));
       }
@@ -357,6 +369,7 @@ TL.ui = (function () {
       }
       if (tr.engine) bits.push("Transcribed by " + tr.engine + (tr.via ? " from the " + tr.via : ""));
       if (tr.is_reliable === false) bits.push("unclear audio, so not used for the score");
+      else if (tr.not_counted && tr.not_counted_reason) bits.push("Not used for the score: " + tr.not_counted_reason);
       if (bits.length) box.appendChild(el("div", "tl-transcript-meta", bits.join(" · ")));
       badge.appendChild(box);
     }

@@ -91,6 +91,14 @@ def fakes(monkeypatch):
     monkeypatch.setattr(clients, "classify_text", classify_text)
     monkeypatch.setattr(reel_audio, "transcribe", transcribe)
     monkeypatch.setattr(reel_audio, "cached", lambda code: heard.get(code))
+
+    # Never reach a real website backend from a test.
+    async def check_picture(url):
+        calls.setdefault("pictures", []).append(url)
+        return dict(calls.get("picture_result") or {"status": "skipped", "band": None,
+                                                       "image_risk": None, "killswitch": False})
+    monkeypatch.setattr(clients, "check_picture", check_picture)
+    calls["heard"] = heard
     return calls
 
 
@@ -484,3 +492,72 @@ def test_badge_verdict_combines_flags_from_every_text():
     c = main._combine([a, b])
     assert c["category"] == "financial_scam"
     assert {f["type"] for f in c["red_flags"]} == {"urgency", "financial_promise"}
+
+
+
+# --------------------------------------------------------------------------- #
+# Same rules as the website (2026-12-08): speech languages, Urdu labels,
+# the profile picture as the fifth check, comments turned off.
+# --------------------------------------------------------------------------- #
+def _heard(fakes, code, **t):
+    fakes["heard"][code] = {"available": True, "no_speech": False, "confidence": 0.95,
+                            "quality": "good", "is_reliable": True, **t}
+
+
+def test_speech_in_a_language_the_model_never_learned_is_shown_not_scored(api, fakes):
+    _heard(fakes, "ABCdef123", text="Hoje eu mostro a minha rotina da manha", language="pt",
+           language_name="Portuguese")
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True}).json()
+    assert v["transcript"]["not_counted"] is True
+    assert "Portuguese" in v["transcript"]["not_counted_reason"]
+    assert "speech" not in v["text_sources"]
+
+
+def test_urdu_speech_warning_label_needs_a_red_flag(api, fakes, monkeypatch):
+    urdu = "aaj hum apne ghar ka khana banayenge aur sab ko dikhayenge kaise banta hai"
+    _heard(fakes, "ABCdef123", text=urdu, language="ur", language_name="Urdu")
+
+    async def classify_text(text):
+        if text == urdu:
+            m = {"status": "success", "primary_category": "urdu_misinformation", "confidence": 0.99,
+                 "risk_score": 99, "category_scores": {"credible": 0.01, "urdu_misinformation": 0.99}}
+            return {"available": True, "category": "urdu_misinformation", "confidence": 0.99,
+                    "post_risk_score": 99, "red_flags": [], "model_result": m}
+        return {"available": True, "category": "credible", "confidence": 0.9, "post_risk_score": 5,
+                "red_flags": [], "model_result": dict(MODEL_CLEAN)}
+    monkeypatch.setattr(clients, "classify_text", classify_text)
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True}).json()
+    assert v["transcript"]["not_counted"] is True and "Urdu" in v["transcript"]["not_counted_reason"]
+    assert "speech" not in v["text_sources"]
+
+
+def test_clear_english_speech_still_counts(api, fakes):
+    _heard(fakes, "ABCdef123", text="Today I share my simple morning routine with you all", language="en")
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True}).json()
+    assert "speech" in v["text_sources"] and not v["transcript"].get("not_counted")
+
+
+def test_profile_picture_is_the_fifth_check_like_on_the_website(api, fakes):
+    fakes["picture_result"] = {"status": "success", "band": "fake", "p_ai": 0.97, "image_risk": 97,
+                               "killswitch": False}
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True, "transcribe": True}).json()
+    assert "deepfake" in v["trust_score"]["weights_used"]
+    assert v["trust_score"]["module_scores"]["deepfake"] == 3
+    assert v["profile_picture"]["band"] == "fake"
+    assert any(b["module"] == "deepfake" and b["label"] == "Profile picture" for b in v["score_breakdown"])
+
+
+def test_no_face_in_the_picture_leaves_it_out(api, fakes):
+    fakes["picture_result"] = {"status": "success", "band": "not_applicable", "p_ai": None,
+                               "image_risk": None, "killswitch": False}
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True, "transcribe": True}).json()
+    assert "deepfake" not in v["trust_score"]["weights_used"]
+
+
+def test_comments_turned_off_is_not_read_as_missing_engagement():
+    import scoring
+    r = scoring.engagement({"available": True, "followers": 300_000, "posts": 50},
+                           {"available": True, "avg_likes": 9000, "avg_comments": 0,
+                            "posts_analyzed": 12, "comments_off": True})
+    assert r["like_comment_ratio"] is None
+    assert "Large account with almost no comments" not in r["flags"]

@@ -12,6 +12,8 @@ it, so the badge and the website compute the same thing the same way:
   Misinformation (hybrid)       - THIS reel's caption, speech, bio  base weight 25
   Credential claims             - a doctor claim checked in the PMDC / US NPI
                                   registers; unscored if it can't be checked   base weight 10
+  Profile picture (Deepfake)    - the poster's picture, by the website's model;
+                                  unscored with no face or no clear verdict   base weight 10
 
 Weights re-normalise over whichever modules actually ran (the website's rule),
 so nothing is ever filled in with a guessed number.
@@ -43,6 +45,7 @@ MODULE_LABELS = {
     "engagement": "Engagement",
     "misinformation": "This post's content",
     "credential": "Credential claims",
+    "deepfake": "Profile picture",
 }
 
 
@@ -68,7 +71,9 @@ def engagement(profile: dict, eng: dict) -> dict | None:
     return analyze_engagement(
         profile.get("followers") or 0, eng.get("avg_likes") or 0,
         eng.get("avg_comments") or 0, profile.get("posts") or 0,
-        posts_analyzed=eng.get("posts_analyzed"))
+        posts_analyzed=eng.get("posts_analyzed"),
+        # Comments turned off is a setting, not missing engagement (the website's rule).
+        comments_off=bool(eng.get("comments_off")))
 
 
 def credential(profile: dict) -> dict | None:
@@ -82,7 +87,8 @@ def credential(profile: dict) -> dict | None:
 
 
 def trust_score(account: dict, profile: dict, eng: dict,
-                misinfo: dict | None, ladder_level: str, cred: dict | None = None) -> dict | None:
+                misinfo: dict | None, ladder_level: str, cred: dict | None = None,
+                picture: dict | None = None) -> dict | None:
     """The badge's score, or None when the account couldn't be checked (the
     engine needs the fake-account result, as the website does)."""
     if not account.get("available") or account.get("prob_fake") is None:
@@ -94,6 +100,7 @@ def trust_score(account: dict, profile: dict, eng: dict,
         eng_result.get("engagement_score") if eng_result else None,
         misinfo,
         cred,
+        picture,      # the Deepfake Scanner on the poster's profile picture
     )
     score = float(ts["trust_score"])
     tier_level = _LEVEL_FOR_TIER.get(ts["verdict"], "caution")

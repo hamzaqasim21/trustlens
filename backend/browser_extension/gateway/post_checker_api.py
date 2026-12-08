@@ -61,7 +61,7 @@ BACKEND_DIR = _find_backend_dir()
 _CLASSIFIER_DIR = BACKEND_DIR / "misinfo_classifier" / "api"
 for _p in (str(BACKEND_DIR), str(_CLASSIFIER_DIR)):
     if _p not in sys.path:
-        sys.path.insert(0, _p)
+        sys.path.append(_p)   # after the gateway's own files: both folders have a main.py
 
 # The red-flag rules live in backend/red_flags.py, shared with the website's
 # own scoring, so the extension and the site apply the exact same rules.
