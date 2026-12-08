@@ -71,7 +71,7 @@ def test_no_cliff_at_band_boundaries():
 def test_curve_matches_old_scores_at_band_middles():
     """Scores don't shift on average — the curve passes through the old
     step values at the middle of each old band."""
-    bench = 1.5  # Macro tier
+    bench = 0.35  # Macro tier (500k-1M), HypeAuditor 2026
     for ratio, old in [(0.25, 20), (0.75, 50), (1.25, 75), (2.0, 90)]:
         likes = ratio * bench / 100 * 500_000
         assert analyze_engagement(500_000, likes, 0, 50)["engagement_score"] == pytest.approx(old, abs=0.5)
@@ -160,7 +160,7 @@ def test_uncorroborated_labels_count_only_as_much_as_they_are_right():
     precision (political propaganda: 0.49). Real case: a sports team's bio
     'The official Instagram account of the Baltimore Ravens.' came back
     political_propaganda 95% and was scored as near-certain misinformation."""
-    r = assess_text("Some political claim",
+    r = assess_text("The government secretly rigged every single vote in the last election",
                     fake_model("political_propaganda", credible=0.2,
                                other={"political_propaganda": 0.8}))
     assert r["primary_category"] == "political_propaganda"
@@ -168,11 +168,33 @@ def test_uncorroborated_labels_count_only_as_much_as_they_are_right():
     assert "49%" in r["note"]
 
 
-def test_reliable_label_still_counts_almost_fully():
-    r = assess_text("Some health claim",
+def test_health_label_without_a_red_flag_is_not_counted():
+    """Real caption (@aljazeeraenglish, 2026-10-21) the model called
+    health_misinformation ~89%: ordinary news. Without health-scam wording the
+    label is set aside, like financial_scam."""
+    r = assess_text("A wave of drone attacks across Sudan has killed more than 160 people in recent days",
                     fake_model("health_misinformation", credible=0.1,
                                other={"health_misinformation": 0.9}))
-    assert r["risk_score"] == round(90 * 0.89)
+    assert r["risk_score"] == 0 and r["misinformation_flag"] is False
+    assert "health misinformation" in r["note"]
+
+
+def test_health_label_with_a_health_scam_claim_still_counts():
+    r = assess_text("This herbal tea cures diabetes in seven days, doctors hate it",
+                    fake_model("health_misinformation", credible=0.1,
+                               other={"health_misinformation": 0.9}))
+    assert r["misinformation_flag"] is True and r["risk_score"] >= 85
+
+
+def test_short_fragments_are_not_judged_by_the_ai_alone():
+    """Real false alarms: '#BiggBoss20', 'humnewspk.com' -> clickbait."""
+    for text in ["#BiggBoss20", "humnewspk.com", "Money Mentor"]:
+        r = assess_text(text, fake_model("sensational_clickbait", credible=0.1,
+                                         other={"sensational_clickbait": 0.9}))
+        assert r["risk_score"] == 0 and r["misinformation_flag"] is False, text
+    # ...but a red flag in a short text still counts.
+    r = assess_text("guaranteed 300% returns", fake_model("credible", credible=0.9))
+    assert r["misinformation_flag"] is True
 
 
 def test_worst_text_decides():
@@ -265,3 +287,16 @@ def test_register_being_down_is_not_a_verdict(monkeypatch):
 
 def test_name_is_cleaned_before_lookup():
     assert ce.candidate_names("Dr. Ayesha Siddiqa, MBBS", "Dr. Ayesha Siddiqa 🌸") == ["AYESHA SIDDIQA"]
+
+
+def test_benchmarks_are_hypeauditors_2026_industry_medians():
+    """Engagement is judged against HypeAuditor's published Instagram medians
+    (State of Influencer Marketing 2026, page 18), not unsourced numbers."""
+    for followers, bench, tier in [(5_000, 1.78, "Nano"), (20_000, 0.54, "Micro"), (200_000, 0.43, "Mid-tier"),
+                                   (700_000, 0.35, "Macro"), (50_000_000, 0.33, "Mega")]:
+        r = analyze_engagement(followers, bench / 100 * (followers + 1), 0, 50)   # rate uses followers + 1
+        assert r["benchmark"] == bench and r["tier"] == tier
+        assert r["status"] == "Healthy" and r["engagement_score"] == pytest.approx(65, abs=0.5)
+    # Netflix on 2026-10-21: 0.39% on 42.5M followers was "Suspicious" against
+    # the old unsourced 0.8%; at the industry median it is healthy.
+    assert analyze_engagement(42_545_552, 162_172, 1_856, 100)["status"] == "Healthy"

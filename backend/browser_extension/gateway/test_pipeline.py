@@ -356,7 +356,10 @@ def test_misinformation_in_the_reel_lowers_the_score(api, fakes, monkeypatch):
                      "category_scores": {"credible": 0.05, "health_misinformation": 0.9,
                                          "financial_scam": 0.01, "political_propaganda": 0.02,
                                          "sensational_clickbait": 0.02}}
-    bad = _score_for(api, fakes, monkeypatch, model=misinfo_model)
+    # A health label only counts when the text backs it (misinfo_assessment,
+    # 2026-12-08), so the caption carries a real health-scam claim.
+    bad = _score_for(api, fakes, monkeypatch, model=misinfo_model,
+                     caption="This herbal tea cures diabetes in 7 days, doctors hate it")
     assert bad["score"] < clean["score"] - 20
     assert bad["trust_score"]["module_scores"]["misinformation"] <= 20
 

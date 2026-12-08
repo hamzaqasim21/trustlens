@@ -1,0 +1,430 @@
+{
+  "held_out_test": {
+    "rows": 120,
+    "accuracy": 95.8,
+    "precision_fake": 95.1,
+    "recall_fake": 96.7,
+    "confusion": {
+      "real_called_real": 57,
+      "real_called_fake": 3,
+      "fake_called_real": 2,
+      "fake_called_fake": 58
+    }
+  },
+  "real_accounts": {
+    "accounts": 185,
+    "median_fake_likelihood": 3.5,
+    "flagged_50_or_more": 51,
+    "killswitch_85_or_more": 12,
+    "flagged": [
+      {
+        "username": "moneytips101",
+        "group": "finance_hustle",
+        "followers": 1,
+        "following": 20,
+        "posts": 4,
+        "bot_percentage": 95.0
+      },
+      {
+        "username": "alexhormozi",
+        "group": "finance_hustle",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 93.0
+      },
+      {
+        "username": "thetraderguy",
+        "group": "finance_hustle",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 92.5
+      },
+      {
+        "username": "saboor_aly",
+        "group": "pk_creator",
+        "followers": 1,
+        "following": 2,
+        "posts": 0,
+        "bot_percentage": 91.5
+      },
+      {
+        "username": "dr.eric.berg",
+        "group": "health_wellness",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 90.0
+      },
+      {
+        "username": "comsats.official",
+        "group": "tech_edu_org",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 89.5
+      },
+      {
+        "username": "ghazalaa_official",
+        "group": "pk_creator",
+        "followers": 0,
+        "following": 1,
+        "posts": 0,
+        "bot_percentage": 89.5
+      },
+      {
+        "username": "makemoneyonline_",
+        "group": "finance_hustle",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 89.5
+      },
+      {
+        "username": "imshaofficial",
+        "group": "pk_creator",
+        "followers": 0,
+        "following": 1,
+        "posts": 1,
+        "bot_percentage": 88.5
+      },
+      {
+        "username": "maazdhillon",
+        "group": "pk_creator",
+        "followers": 12,
+        "following": 55,
+        "posts": 1,
+        "bot_percentage": 87.5
+      },
+      {
+        "username": "humakhan_",
+        "group": "pk_creator",
+        "followers": 4,
+        "following": 7,
+        "posts": 0,
+        "bot_percentage": 86.0
+      },
+      {
+        "username": "passiveincomeguide_",
+        "group": "finance_hustle",
+        "followers": 0,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 86.0
+      },
+      {
+        "username": "rajabbutt94",
+        "group": "pk_creator",
+        "followers": 0,
+        "following": 1,
+        "posts": 0,
+        "bot_percentage": 82.0
+      },
+      {
+        "username": "sidehustlenation",
+        "group": "finance_hustle",
+        "followers": 34,
+        "following": 0,
+        "posts": 1,
+        "bot_percentage": 80.0
+      },
+      {
+        "username": "shamidreees",
+        "group": "pk_creator",
+        "followers": 15,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 79.5
+      },
+      {
+        "username": "danishtaimoor",
+        "group": "pk_creator",
+        "followers": 24,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 79.0
+      },
+      {
+        "username": "fahadmustafaofficial",
+        "group": "pk_creator",
+        "followers": 28,
+        "following": 2,
+        "posts": 1,
+        "bot_percentage": 79.0
+      },
+      {
+        "username": "zaidalit_",
+        "group": "pk_creator",
+        "followers": 26,
+        "following": 1,
+        "posts": 0,
+        "bot_percentage": 79.0
+      },
+      {
+        "username": "hum.tv",
+        "group": "news_media",
+        "followers": 5,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 78.5
+      },
+      {
+        "username": "travelpakistan",
+        "group": "pages_lifestyle",
+        "followers": 13,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 78.5
+      },
+      {
+        "username": "shahveerjafry",
+        "group": "pk_creator",
+        "followers": 20,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 77.5
+      },
+      {
+        "username": "aliaboutit",
+        "group": "pk_creator",
+        "followers": 41,
+        "following": 15,
+        "posts": 0,
+        "bot_percentage": 75.5
+      },
+      {
+        "username": "shaheenafridiofficial",
+        "group": "global_celeb",
+        "followers": 0,
+        "following": 0,
+        "posts": 1,
+        "bot_percentage": 75.5
+      },
+      {
+        "username": "kubrakhan_",
+        "group": "pk_creator",
+        "followers": 17,
+        "following": 34,
+        "posts": 2,
+        "bot_percentage": 75.0
+      },
+      {
+        "username": "successdaily",
+        "group": "finance_hustle",
+        "followers": 17,
+        "following": 45,
+        "posts": 1,
+        "bot_percentage": 74.5
+      },
+      {
+        "username": "hira_mani",
+        "group": "pk_creator",
+        "followers": 9,
+        "following": 33,
+        "posts": 151,
+        "bot_percentage": 72.5
+      },
+      {
+        "username": "imranabbas1",
+        "group": "pk_creator",
+        "followers": 19,
+        "following": 4,
+        "posts": 0,
+        "bot_percentage": 72.0
+      },
+      {
+        "username": "joewicks",
+        "group": "health_wellness",
+        "followers": 49,
+        "following": 298,
+        "posts": 19,
+        "bot_percentage": 71.5
+      },
+      {
+        "username": "herbalremedies_",
+        "group": "health_wellness",
+        "followers": 2,
+        "following": 1,
+        "posts": 0,
+        "bot_percentage": 71.0
+      },
+      {
+        "username": "sheikhsaad_",
+        "group": "pk_creator",
+        "followers": 251,
+        "following": 1543,
+        "posts": 0,
+        "bot_percentage": 71.0
+      },
+      {
+        "username": "lahorefoodie",
+        "group": "pages_lifestyle",
+        "followers": 3,
+        "following": 20,
+        "posts": 7,
+        "bot_percentage": 70.5
+      },
+      {
+        "username": "iqrakanwal",
+        "group": "pk_creator",
+        "followers": 64,
+        "following": 495,
+        "posts": 3,
+        "bot_percentage": 69.5
+      },
+      {
+        "username": "wealthbuilders_",
+        "group": "finance_hustle",
+        "followers": 13,
+        "following": 39,
+        "posts": 4,
+        "bot_percentage": 69.5
+      },
+      {
+        "username": "wahajali_official",
+        "group": "pk_creator",
+        "followers": 18,
+        "following": 66,
+        "posts": 0,
+        "bot_percentage": 67.0
+      },
+      {
+        "username": "islamabadfoodie",
+        "group": "pages_lifestyle",
+        "followers": 39,
+        "following": 8,
+        "posts": 0,
+        "bot_percentage": 66.5
+      },
+      {
+        "username": "chloeting",
+        "group": "health_wellness",
+        "followers": 72,
+        "following": 265,
+        "posts": 129,
+        "bot_percentage": 66.0
+      },
+      {
+        "username": "ducky_bhai_official",
+        "group": "pk_creator",
+        "followers": 38,
+        "following": 9,
+        "posts": 1,
+        "bot_percentage": 62.5
+      },
+      {
+        "username": "khaadi_pk",
+        "group": "brand",
+        "followers": 54,
+        "following": 1306,
+        "posts": 1,
+        "bot_percentage": 62.5
+      },
+      {
+        "username": "holistichealth",
+        "group": "health_wellness",
+        "followers": 37,
+        "following": 2,
+        "posts": 1,
+        "bot_percentage": 62.0
+      },
+      {
+        "username": "forexsignals_",
+        "group": "finance_hustle",
+        "followers": 11,
+        "following": 0,
+        "posts": 1,
+        "bot_percentage": 61.0
+      },
+      {
+        "username": "lornajane",
+        "group": "health_wellness",
+        "followers": 30,
+        "following": 0,
+        "posts": 0,
+        "bot_percentage": 60.5
+      },
+      {
+        "username": "ary.digital",
+        "group": "news_media",
+        "followers": 10,
+        "following": 1,
+        "posts": 0,
+        "bot_percentage": 59.5
+      },
+      {
+        "username": "feroze_khan",
+        "group": "pk_creator",
+        "followers": 8,
+        "following": 2,
+        "posts": 0,
+        "bot_percentage": 59.0
+      },
+      {
+        "username": "anumdawood",
+        "group": "pk_creator",
+        "followers": 60,
+        "following": 7,
+        "posts": 0,
+        "bot_percentage": 58.5
+      },
+      {
+        "username": "fakharzaman",
+        "group": "global_celeb",
+        "followers": 9,
+        "following": 3,
+        "posts": 0,
+        "bot_percentage": 58.5
+      },
+      {
+        "username": "shoaibmalik.official",
+        "group": "global_celeb",
+        "followers": 31,
+        "following": 16,
+        "posts": 0,
+        "bot_percentage": 58.5
+      },
+      {
+        "username": "thedietitian",
+        "group": "health_wellness",
+        "followers": 25,
+        "following": 0,
+        "posts": 5,
+        "bot_percentage": 58.5
+      },
+      {
+        "username": "nimra_khan_official",
+        "group": "pk_creator",
+        "followers": 15,
+        "following": 519,
+        "posts": 1,
+        "bot_percentage": 58.0
+      },
+      {
+        "username": "farhansaeedofficial",
+        "group": "pk_creator",
+        "followers": 4,
+        "following": 7,
+        "posts": 2,
+        "bot_percentage": 56.0
+      },
+      {
+        "username": "ayeza_khan_",
+        "group": "pk_creator",
+        "followers": 31,
+        "following": 14,
+        "posts": 0,
+        "bot_percentage": 55.0
+      },
+      {
+        "username": "drgundry",
+        "group": "health_wellness",
+        "followers": 116,
+        "following": 28,
+        "posts": 0,
+        "bot_percentage": 53.0
+      }
+    ]
+  }
+}

@@ -65,9 +65,11 @@ MODEL_DIR = _HERE / "deepfake_model" / MODEL_SIZE     # the configured one; see 
 # crashed the whole process. So the size is checked before loading, and only
 # CLIP's image half is ever loaded (_load_clip_visual).
 # Measured peaks of the lean load (image half only, see _load_clip_visual):
-# large ~1.3 GB, small ~0.4 GB, plus room to run.
-LARGE_NEEDS_GB = 2.5
-SMALL_NEEDS_GB = 1.0
+# large ~1.6 GB, small ~0.6 GB. The margins are wide on purpose: on
+# 2026-12-07 the small model still crashed loading with 1.5 GB free, because
+# other programs kept taking memory while it loaded.
+LARGE_NEEDS_GB = 3.5
+SMALL_NEEDS_GB = 2.0
 
 # --- must match D:\trustlens_ml\scripts\deepfake_common.py (training) ---
 CROP_MARGIN = 0.35

@@ -143,11 +143,11 @@ def test_short_memory_picks_the_small_model_or_waits(monkeypatch):
     monkeypatch.setattr(deepfake_detector, "MODEL_SIZE", "large")
     tried = []
     monkeypatch.setattr(deepfake_detector, "meta", lambda: tried.append(deepfake_detector.model_size()) or 1 / 0)
-    monkeypatch.setattr(deepfake_detector, "_commit_available_gb", lambda: 2.0)
+    monkeypatch.setattr(deepfake_detector, "_commit_available_gb", lambda: 2.5)
     deepfake_detector._load()
-    assert tried == ["small"]                         # 2 GB: large won't fit, small will
+    assert tried == ["small"]                         # 2.5 GB: large won't fit, small will
     monkeypatch.setitem(st, "failed_at", 0.0)
-    monkeypatch.setattr(deepfake_detector, "_commit_available_gb", lambda: 0.5)
+    monkeypatch.setattr(deepfake_detector, "_commit_available_gb", lambda: 1.5)
     tried.clear()
     deepfake_detector._load()
-    assert tried == [] and "try again" in st["error"]   # 0.5 GB: nothing is loaded at all
+    assert tried == [] and "try again" in st["error"]   # 1.5 GB: nothing is loaded at all

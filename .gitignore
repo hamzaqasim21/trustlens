@@ -27,3 +27,6 @@ backend/misinfo_classifier/api/model/*.zip
 backend/backups/
 # Reel audio downloaded during a scan (deleted right after transcription)
 backend/.tmp_audio/
+
+# Raw per-text model outputs from evaluate_models.py (2 MB, regenerable)
+backend/evaluation/misinfo_detail.json

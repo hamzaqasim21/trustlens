@@ -11,13 +11,15 @@ import { scanPath } from '../lib/scanFlow'
 import { formatDateTime, toneFor, toneFromColor } from '../lib/verdict'
 import './Results.css'
 
-// How many texts the AI labelled "financial scam" without any concrete scam
-// wording to back it up. Those labels are unreliable on promotional captions
-// (see backend/misinfo_assessment.py) and are not counted in the score, but
-// the page says so openly rather than hiding that the AI raised them.
+// How many texts the AI labelled "financial scam" or "health misinformation"
+// without concrete wording to back it up. Those two labels were measured to
+// fire on ordinary adverts and news (see backend/misinfo_assessment.py) and
+// are not counted in the score, but the page says so openly rather than
+// hiding that the AI raised them.
+const NEEDS_RED_FLAG = ['financial_scam', 'health_misinformation']
 function uncorroboratedScamLabels(sources) {
   return (sources || []).filter(
-    (s) => s.status === 'success' && s.model_category === 'financial_scam' && !s.corroborated,
+    (s) => s.status === 'success' && NEEDS_RED_FLAG.includes(s.model_category) && !s.corroborated,
   ).length
 }
 
@@ -47,7 +49,7 @@ function describeFollowRatio(ratio, followersCount) {
 
 function describeEngagementRate(rate, benchmark, tier) {
   const relation = rate >= benchmark * 1.5 ? 'well above' : rate >= benchmark ? 'at or above' : rate >= benchmark * 0.5 ? 'somewhat below' : 'far below'
-  return `On average, ${rate}% of this account's followers interact with each post. For an account this size (the "${tier}" tier), a typical rate is around ${benchmark}%, so this account sits ${relation} what's normal for its size.`
+  return `On average, ${rate}% of this account's followers interact with each post. For an account this size (the "${tier}" tier), the industry median is ${benchmark}% (HypeAuditor's 2026 study of 88.7 million Instagram influencers), so this account sits ${relation} what's normal for its size. Brand and news pages usually sit lower than influencers.`
 }
 
 // True when no comment numbers can be trusted: the creator turned comments
@@ -355,7 +357,7 @@ function ModuleCards({ result, onOpen }) {
             misinfoRan
               ? (misinfo.misinformation_flag
                 ? `${String(misinfo.primary_category).replace(/_/g, ' ')} in ${sourceName(misinfo.source)} (${sources.length} texts read)`
-                : `nothing concerning in ${sources.length} text${sources.length === 1 ? '' : 's'}${setAside ? `; ${setAside} unsupported AI “scam” label${setAside === 1 ? '' : 's'} set aside` : ''}`)
+                : `nothing concerning in ${sources.length} text${sources.length === 1 ? '' : 's'}${setAside ? `; ${setAside} unsupported AI label${setAside === 1 ? '' : 's'} set aside` : ''}`)
               : 'No bio, caption or reel speech to read'
           }
           chip={misinfoRan ? (misinfo.misinformation_flag ? 'Flagged' : 'Credible') : null}
@@ -468,7 +470,9 @@ function ScoreBreakdown({ result }) {
         badgeTone={toneFromColor(ff.color)}
         explanation={
           'A trained model judges whether this account itself looks like a fake or spam account, from its own profile ' +
-          '(followers, following, posts, photo, bio, username). It does not look at the individual followers. ' +
+          '(followers, following, posts, photo, bio, username). It does not check the individual followers: Instagram ' +
+          'blocks outside tools from reading follower lists, so no service can inspect them one by one. A genuine ' +
+          'account can still have bought or bot followers; the engagement check is the signal for that. ' +
           describeFollowRatio(ff.follower_follow_ratio, followersCount)
         }
         metrics={[
@@ -510,8 +514,8 @@ function ScoreBreakdown({ result }) {
             ? `The worst result came from ${sourceName(misinfo.source)}: "${misinfo.text_preview}", counted as "${misinfo.primary_category.replace(/_/g, ' ')}". ${misinfo.note || ''}`
             : 'Nothing concerning was counted.') +
           (setAside > 0
-            ? ` The AI also labelled ${setAside} ${setAside === 1 ? 'text' : 'texts'} "financial scam" without any concrete scam wording in ${setAside === 1 ? 'it' : 'them'}; ` +
-              "those labels weren't counted, because that part of the AI was trained on SMS spam and mistakes ordinary adverts for scams."
+            ? ` The AI also labelled ${setAside} ${setAside === 1 ? 'text' : 'texts'} "financial scam" or "health misinformation" without any concrete scam or cure wording in ${setAside === 1 ? 'it' : 'them'}; ` +
+              "those labels weren't counted: on real Instagram captions they mostly fire on ordinary adverts and news."
             : '')
         ) : null}
         metrics={misinfoApplicable ? [

@@ -24,9 +24,27 @@
 # - A hard red flag counts even when the model says "credible", because the
 #   model also misses concrete scam wording ("guaranteed 50% monthly
 #   returns" -> credible, risk 3).
-# - The other classes (health, political, clickbait, Urdu) are used as the
-#   model gives them. The proxy-data problem was measured in the financial
-#   class specifically; nothing was changed without evidence.
+# - The same now holds for "health_misinformation" (changed 2026-12-08, on
+#   evidence): that class was trained on COVID-era news claims (CoAID), so it
+#   learned "news-style writing = health misinformation". Measured on 1,534
+#   real captions from 150 public accounts (evaluate_models.py): ordinary
+#   news (Al Jazeera on Sudan, Reuters on a Japanese spacecraft, the
+#   Financial Times) came back health_misinformation at ~89%, and every one
+#   of those health-only flags was a false alarm; the genuinely suspicious
+#   captions in that sample all carried a red flag ("miracle drug", a
+#   "get wealthy" Telegram link). Health claims with scam wording ("cures
+#   diabetes", "miracle") are still caught by the health_claim red flag.
+# - Very short texts (fewer than MIN_WORDS real words, after removing
+#   hashtags, @mentions and links) are not judged by the AI alone: there is
+#   no sentence for it to read. Measured false alarms: "#BiggBoss20",
+#   "Money Mentor", "humnewspk.com" -> sensational clickbait. A red flag in a
+#   short text still counts.
+# - The other classes (political, clickbait, Urdu) are weighted by how often
+#   they were right on held-out data (LABEL_PRECISION below).
+# Effect on the 150 real accounts: accounts with a misinformation score
+# under 50 went from 22 to 6; on the 4,640-text test set, genuine texts
+# wrongly flagged went from 5.1% to 4.4%. Cost, stated plainly: formal
+# health claims without scam wording are no longer flagged by the AI alone.
 #
 # The browser extension already judged captions this way (red flags lead,
 # the category only corroborates). The website now uses the same rules, from
@@ -38,8 +56,21 @@
 
 from red_flags import detect_red_flags
 
-# The one class trained on proxy data and measured to over-fire.
-UNRELIABLE_ALONE = "financial_scam"
+import re
+
+# Classes measured to over-fire on real Instagram text: they only count when a
+# hard red flag backs them up.
+NEEDS_RED_FLAG = ("financial_scam", "health_misinformation")
+
+# Fewer real words than this and the AI's label alone is not used.
+MIN_WORDS = 5
+
+
+def real_words(text):
+    """Words the classifier can actually read: no links, hashtags, mentions,
+    numbers or emoji."""
+    text = re.sub(r"https?://\S+|www\.\S+|\S+\.(com|pk|net|org)\S*|[@#]\w+", " ", text or "")
+    return re.findall(r"[^\W\d_]{2,}", text)
 
 # How often each label was actually right when the model gave it, measured on
 # the held-out test set (precision column of the classification report in
@@ -89,17 +120,27 @@ def assess_text(text, classify):
         note = "Counted: " + ", ".join(f["title"].lower() for f in hard) + "."
         corroborated = True
     else:
-        # Set the unreliable class aside and judge the text on the rest.
-        remaining = {k: v for k, v in probs.items() if k != UNRELIABLE_ALONE}
+        # Set the over-firing classes aside and judge the text on the rest.
+        remaining = {k: v for k, v in probs.items() if k not in NEEDS_RED_FLAG}
         category = max(remaining, key=remaining.get) if remaining else "credible"
         risk = round(100 * sum(p * LABEL_PRECISION.get(c, 1.0)
                                for c, p in probs.items()
-                               if c not in ("credible", UNRELIABLE_ALONE)))
+                               if c not in ("credible",) + NEEDS_RED_FLAG))
         risk = max(0, min(100, risk))
         corroborated = False
-        if model_category == UNRELIABLE_ALONE:
+        too_short = len(real_words(text)) < MIN_WORDS
+        if too_short:
+            category, risk = "credible", 0
+        if too_short and model_category != "credible":
+            note = (f"Too short for the AI to judge on its own (fewer than {MIN_WORDS} real words), "
+                    "and no concrete scam pattern was found, so it wasn't counted.")
+        elif model_category == "financial_scam":
             note = ("The AI labelled this 'financial scam', but no concrete scam pattern was "
                     "found, so it wasn't counted — that label is unreliable on promotional captions.")
+        elif model_category == "health_misinformation":
+            note = ("The AI labelled this 'health misinformation', but no concrete health-scam wording "
+                    "(such as a cure or miracle claim) was found, so it wasn't counted — on real "
+                    "captions that label mostly fires on ordinary news.")
         elif model_category in LABEL_PRECISION and LABEL_PRECISION[model_category] < 0.8:
             label = model_category.replace("_", " ")
             note = (f"The AI labelled this '{label}', a label that was right "

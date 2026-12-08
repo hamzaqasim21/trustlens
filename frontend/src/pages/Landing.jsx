@@ -319,17 +319,17 @@ function Landing() {
 
               <Reveal as="article" delay={80} className="ig-check">
                 <figure>
-                  <svg viewBox="0 0 300 300" role="img" aria-label="Illustration: a post with an engagement rate of 0.35 percent circled">
+                  <svg viewBox="0 0 300 300" role="img" aria-label="Illustration: a post with an engagement rate of 0.10 percent circled">
                     <rect width="300" height="300" fill="#833AB4"/>
                     <path d="M14 152 C 80 108, 200 190, 288 128 L292 178 C 210 234, 90 152, 18 204 Z" fill="#FCAF45"/>
                     <rect x="58" y="62" width="184" height="178" rx="18" fill="#FFFFFF"/>
                     <rect x="72" y="76" width="156" height="72" rx="12" fill="#405DE6"/>
                     <rect x="72" y="76" width="156" height="72" rx="12" fill="url(#wave-aqua)"/>
                     <path d="M84 178 L77 171 C 74 168, 76 162, 80.5 163.2 C 82 163.6, 83.2 164.8, 84 166 C 84.8 164.8, 86 163.6, 87.5 163.2 C 92 162, 94 168, 91 171 Z" fill="#E1306C"/>
-                    <text x="100" y="176" fill="#2B1140" fontFamily="Archivo, Arial, sans-serif" fontSize="12" fontWeight="700">1.9K likes · 500K followers</text>
-                    <text x="150" y="216" textAnchor="middle" fill="#2B1140" fontFamily="Archivo, Arial, sans-serif" fontSize="32" fontWeight="900" letterSpacing="-1">0.35%</text>
+                    <text x="100" y="176" fill="#2B1140" fontFamily="Archivo, Arial, sans-serif" fontSize="12" fontWeight="700">500 likes · 500K followers</text>
+                    <text x="150" y="216" textAnchor="middle" fill="#2B1140" fontFamily="Archivo, Arial, sans-serif" fontSize="32" fontWeight="900" letterSpacing="-1">0.10%</text>
                     <ellipse cx="150" cy="206" rx="70" ry="25" fill="none" stroke="#E1306C" strokeWidth="4" transform="rotate(-4 150 206)"/>
-                    <text x="150" y="274" textAnchor="middle" fill="#FFFFFF" fontFamily="Archivo, Arial, sans-serif" fontSize="13" fontWeight="700">Normal for this size: about 1.5%</text>
+                    <text x="150" y="274" textAnchor="middle" fill="#FFFFFF" fontFamily="Archivo, Arial, sans-serif" fontSize="13" fontWeight="700">Normal for this size: about 0.35%</text>
                   </svg>
                 </figure>
                 <div className="ig-check-top"><h3>Engagement</h3><span className="ig-tag ig-tag-rules">RULES</span></div>

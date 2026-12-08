@@ -1,0 +1,105 @@
+{
+  "model": "large (ViT-L-14)",
+  "recorded_at_training": {
+    "clean": {
+      "n_real": 2888,
+      "n_fake": 5676,
+      "accuracy": 0.9596,
+      "f1_macro": 0.9553,
+      "auc": 0.993,
+      "real_called_ai": 0.036,
+      "ai_called_real": 0.0426,
+      "uncertain_share": 0.0083,
+      "accuracy_when_sure": 0.9634,
+      "killswitch_on_real": 0.0125,
+      "killswitch_on_fake": 0.886
+    },
+    "320_q90": {
+      "n_real": 2709,
+      "n_fake": 5453,
+      "accuracy": 0.9427,
+      "f1_macro": 0.9363,
+      "auc": 0.9862,
+      "real_called_ai": 0.0546,
+      "ai_called_real": 0.0587,
+      "uncertain_share": 0.0104,
+      "accuracy_when_sure": 0.9475,
+      "killswitch_on_real": 0.0162,
+      "killswitch_on_fake": 0.8414
+    },
+    "160_q70": {
+      "n_real": 2245,
+      "n_fake": 4452,
+      "accuracy": 0.8991,
+      "f1_macro": 0.8889,
+      "auc": 0.9632,
+      "real_called_ai": 0.11,
+      "ai_called_real": 0.0964,
+      "uncertain_share": 0.0181,
+      "accuracy_when_sure": 0.9065,
+      "killswitch_on_real": 0.0236,
+      "killswitch_on_fake": 0.7345
+    },
+    "128_q50": {
+      "n_real": 2024,
+      "n_fake": 3880,
+      "accuracy": 0.8689,
+      "f1_macro": 0.8585,
+      "auc": 0.9445,
+      "real_called_ai": 0.1285,
+      "ai_called_real": 0.1325,
+      "uncertain_share": 0.0246,
+      "accuracy_when_sure": 0.8783,
+      "killswitch_on_real": 0.0173,
+      "killswitch_on_fake": 0.6317
+    }
+  },
+  "recomputed_now_with_website_weights": {
+    "clean": {
+      "real_faces": 2888,
+      "ai_faces": 5676,
+      "accuracy": 96.0,
+      "real_called_ai": 3.6,
+      "ai_missed": 4.3
+    },
+    "320_q90": {
+      "real_faces": 2709,
+      "ai_faces": 5453,
+      "accuracy": 94.3,
+      "real_called_ai": 5.5,
+      "ai_missed": 5.9
+    },
+    "160_q70": {
+      "real_faces": 2245,
+      "ai_faces": 4452,
+      "accuracy": 89.9,
+      "real_called_ai": 11.0,
+      "ai_missed": 9.6
+    },
+    "128_q50": {
+      "real_faces": 2024,
+      "ai_faces": 3880,
+      "accuracy": 86.9,
+      "real_called_ai": 12.8,
+      "ai_missed": 13.2
+    }
+  },
+  "sample_pictures": {
+    "ai_face_stable_diffusion.png": {
+      "band": null,
+      "p_ai": null
+    },
+    "ai_face_stylegan.png": {
+      "band": null,
+      "p_ai": null
+    },
+    "logo_no_face.png": {
+      "band": null,
+      "p_ai": null
+    },
+    "real_face.png": {
+      "band": null,
+      "p_ai": null
+    }
+  }
+}

@@ -1,0 +1,309 @@
+{
+  "accounts": 136,
+  "rate_formula_mismatches": 0,
+  "status_counts": {
+    "Suspicious": 33,
+    "Excellent": 86,
+    "Below Average": 8,
+    "Healthy": 9
+  },
+  "suspicious": [
+    {
+      "username": "sanamjungofficial",
+      "group": "pk_creator",
+      "followers": 120790,
+      "rate": 0.0,
+      "tier": "Mid-tier",
+      "status": "Suspicious",
+      "score": 5.2
+    },
+    {
+      "username": "thedietitian",
+      "group": "health_wellness",
+      "followers": 25,
+      "rate": 0.0,
+      "tier": "Nano",
+      "status": "Suspicious",
+      "score": 5.0
+    },
+    {
+      "username": "aljazeeraenglish",
+      "group": "news_media",
+      "followers": 10144919,
+      "rate": 0.01,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 7.3
+    },
+    {
+      "username": "dawn_images",
+      "group": "news_media",
+      "followers": 505858,
+      "rate": 0.01,
+      "tier": "Macro",
+      "status": "Suspicious",
+      "score": 6.8
+    },
+    {
+      "username": "eatingwell",
+      "group": "health_wellness",
+      "followers": 2821920,
+      "rate": 0.01,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 6.1
+    },
+    {
+      "username": "natgeotravel",
+      "group": "tech_edu_org",
+      "followers": 44504944,
+      "rate": 0.02,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 8.6
+    },
+    {
+      "username": "cnbc",
+      "group": "finance_hustle",
+      "followers": 3125038,
+      "rate": 0.03,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 10.7
+    },
+    {
+      "username": "dailyburn",
+      "group": "health_wellness",
+      "followers": 132980,
+      "rate": 0.03,
+      "tier": "Mid-tier",
+      "status": "Suspicious",
+      "score": 9.3
+    },
+    {
+      "username": "louisvuitton",
+      "group": "brand",
+      "followers": 55105435,
+      "rate": 0.03,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 10.3
+    },
+    {
+      "username": "ndtv",
+      "group": "news_media",
+      "followers": 3642654,
+      "rate": 0.03,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 10.6
+    },
+    {
+      "username": "unicef",
+      "group": "tech_edu_org",
+      "followers": 11197995,
+      "rate": 0.03,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 11.3
+    },
+    {
+      "username": "fitnessblender",
+      "group": "health_wellness",
+      "followers": 270760,
+      "rate": 0.04,
+      "tier": "Mid-tier",
+      "status": "Suspicious",
+      "score": 10.0
+    },
+    {
+      "username": "investopedia",
+      "group": "finance_hustle",
+      "followers": 553755,
+      "rate": 0.04,
+      "tier": "Macro",
+      "status": "Suspicious",
+      "score": 11.6
+    },
+    {
+      "username": "ladbible",
+      "group": "pages_lifestyle",
+      "followers": 16457536,
+      "rate": 0.05,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 13.4
+    },
+    {
+      "username": "adidas",
+      "group": "brand",
+      "followers": 29831830,
+      "rate": 0.06,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 16.0
+    },
+    {
+      "username": "ramit",
+      "group": "finance_hustle",
+      "followers": 985405,
+      "rate": 0.06,
+      "tier": "Macro",
+      "status": "Suspicious",
+      "score": 15.3
+    },
+    {
+      "username": "entrepreneur",
+      "group": "finance_hustle",
+      "followers": 4642100,
+      "rate": 0.07,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 17.2
+    },
+    {
+      "username": "financialtimes",
+      "group": "finance_hustle",
+      "followers": 4869010,
+      "rate": 0.08,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 20.2
+    },
+    {
+      "username": "samsung",
+      "group": "brand",
+      "followers": 2840253,
+      "rate": 0.08,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 20.4
+    },
+    {
+      "username": "time",
+      "group": "news_media",
+      "followers": 12815222,
+      "rate": 0.08,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 19.5
+    },
+    {
+      "username": "therock",
+      "group": "t",
+      "followers": 380557730,
+      "rate": 0.09,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 21.8
+    },
+    {
+      "username": "barstoolsports",
+      "group": "pages_lifestyle",
+      "followers": 17161969,
+      "rate": 0.11,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 24.5
+    },
+    {
+      "username": "bloomberg",
+      "group": "finance_hustle",
+      "followers": 808940,
+      "rate": 0.11,
+      "tier": "Macro",
+      "status": "Suspicious",
+      "score": 24.6
+    },
+    {
+      "username": "forbes",
+      "group": "news_media",
+      "followers": 7854531,
+      "rate": 0.11,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 25.0
+    },
+    {
+      "username": "kevinhart4real",
+      "group": "t",
+      "followers": 171803750,
+      "rate": 0.11,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 25.8
+    },
+    {
+      "username": "washingtonpost",
+      "group": "news_media",
+      "followers": 7632017,
+      "rate": 0.11,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 24.4
+    },
+    {
+      "username": "apple",
+      "group": "brand",
+      "followers": 38101044,
+      "rate": 0.12,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 26.6
+    },
+    {
+      "username": "unesco",
+      "group": "tech_edu_org",
+      "followers": 3506403,
+      "rate": 0.12,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 26.2
+    },
+    {
+      "username": "nike",
+      "group": "brand",
+      "followers": 290943770,
+      "rate": 0.13,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 28.4
+    },
+    {
+      "username": "who",
+      "group": "tech_edu_org",
+      "followers": 11754804,
+      "rate": 0.13,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 28.1
+    },
+    {
+      "username": "championsleague",
+      "group": "global_celeb",
+      "followers": 120711651,
+      "rate": 0.14,
+      "tier": "Mega",
+      "status": "Suspicious",
+      "score": 29.8
+    },
+    {
+      "username": "foodies",
+      "group": "pages_lifestyle",
+      "followers": 44040,
+      "rate": 0.19,
+      "tier": "Micro",
+      "status": "Suspicious",
+      "score": 25.6
+    },
+    {
+      "username": "mooroo_official",
+      "group": "pk_creator",
+      "followers": 2315,
+      "rate": 0.54,
+      "tier": "Nano",
+      "status": "Suspicious",
+      "score": 23.0
+    }
+  ]
+}

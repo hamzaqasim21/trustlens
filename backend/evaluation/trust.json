@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "random_cases": 1600,
+    "weights_always_sum_to_100": true,
+    "score_always_0_to_100": true,
+    "more_fake_looking_never_scores_higher": true,
+    "same_input_same_output": true,
+    "killswitch_caps_at_15": true
+  },
+  "note": "Whole-score check on real accounts runs from the saved per-part results; see REPORT.md.",
+  "fake_account_flags_seen": 51
+}

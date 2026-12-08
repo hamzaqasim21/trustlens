@@ -1,0 +1,219 @@
+{
+  "held_out_test": {
+    "rows": 4640,
+    "six_class_accuracy_model": 77.3,
+    "per_class": {
+      "credible": {
+        "precision": 0.937,
+        "recall": 0.736,
+        "f1-score": 0.825,
+        "support": 3345.0
+      },
+      "health_misinformation": {
+        "precision": 0.889,
+        "recall": 0.936,
+        "f1-score": 0.912,
+        "support": 94.0
+      },
+      "political_propaganda": {
+        "precision": 0.489,
+        "recall": 0.933,
+        "f1-score": 0.642,
+        "support": 565.0
+      },
+      "financial_scam": {
+        "precision": 0.924,
+        "recall": 0.953,
+        "f1-score": 0.938,
+        "support": 64.0
+      },
+      "sensational_clickbait": {
+        "precision": 0.6,
+        "recall": 0.767,
+        "f1-score": 0.673,
+        "support": 532.0
+      },
+      "urdu_misinformation": {
+        "precision": 0.444,
+        "recall": 1.0,
+        "f1-score": 0.615,
+        "support": 40.0
+      }
+    },
+    "binary_model_alone": {
+      "accuracy": 77.4,
+      "credible_called_misinfo": 26.4,
+      "misinfo_missed": 12.7
+    },
+    "binary_hybrid_as_scored": {
+      "accuracy": 75.0,
+      "credible_called_misinfo": 25.1,
+      "misinfo_missed": 24.6
+    },
+    "note": "The hybrid's label weights (LABEL_PRECISION) were measured on this same test set, so its numbers here are slightly optimistic; the model-alone numbers are clean."
+  },
+  "real_accounts": {
+    "accounts": 150,
+    "texts": 1534,
+    "texts_flagged_risk_50_plus": 7,
+    "model_label_not_credible": 269,
+    "set_aside_financial_scam_labels": 148,
+    "accounts_module_score_below_50": 6,
+    "accounts_below_50_by_group": {
+      "health_wellness": 2,
+      "news_media": 1,
+      "pk_creator": 1,
+      "global_celeb": 1,
+      "finance_hustle": 1
+    },
+    "module_score_distribution": {
+      "10": 2,
+      "40": 4,
+      "50": 19,
+      "60": 6,
+      "70": 12,
+      "80": 11,
+      "90": 58,
+      "100": 38
+    },
+    "flagged_texts": [
+      {
+        "username": "drmikeisraetel",
+        "group": "health_wellness",
+        "source": "caption",
+        "text": "The NEXT MIRACLE DRUG?! 💊👀✨️⁠\n⁠",
+        "full_text": "The NEXT MIRACLE DRUG?! 💊👀✨️⁠\n⁠",
+        "probs": {
+          "credible": 0.9779,
+          "health_misinformation": 0.0003,
+          "political_propaganda": 0.0001,
+          "financial_scam": 0.0035,
+          "sensational_clickbait": 0.0149,
+          "urdu_misinformation": 0.0033
+        },
+        "risk_score": 85,
+        "counted_as": "health_misinformation",
+        "model_said": "credible",
+        "red_flags": [
+          "health_claim"
+        ]
+      },
+      {
+        "username": "wealthbuilders_",
+        "group": "finance_hustle",
+        "source": "caption",
+        "text": "People getting wealthy sharing testimonies on this telegram link\n\nhttps://t.me/joinchat/EKrhJkGlBcEzWYU7w0aj8w\n\nNot meaning to brag here but you won't find an o",
+        "full_text": "People getting wealthy sharing testimonies on this telegram link\n\nhttps://t.me/joinchat/EKrhJkGlBcEzWYU7w0aj8w\n\nNot meaning to brag here but you won't find an opportunity like this very often. Hop on and use my Referral link to activate your account; so I can be your tour guide in this wonderful community of extraordinary participants.\n👇👇👇\nhttp://wealth-builders.org/profile/register/?ref=ibrahimelzhar@gmail.com\n\nHere is how it wat designed\n👇👇\nYou asked what the fuss is all about? You really wanna know? Here are *12 Amazing Reasons why we love Wealth Builders*\n*1⃣ SAME PA AMOUNT OR MORE*\nOnce a participants makes a pledge to provide Assistance(PA) of $100 for example, he/she next recommitment amount can only be the same ($100) or above ($105). This simply implies that a participant cannot go below is initial PA amount on WB.\n*2⃣ 60% KINDNESS REWARD IN JUST 21 DAYS*\nAssistance provided on WB is being rewarded with a 60% growth in just 21 days. Woah! Right? I ain't done; Amazingly for those proactive participants like me, they can unlock an avalanche of 120% kindness reward just in 35days🙃🙂. Hold on guys, am just getting started😉\n*3⃣ 100% AUTOMATED RECOMMITMENT POLICY*\nIn Wealth Builders(WB) before a participants would be allowed to Receive Assistance he/she must have recommit same amount or more back into the system to ensure sustainability and to curtail hit and run syndrome.\n*4⃣ SPEED BONUS*\nReceive a whopping 5% speed bonus reward if the assistance was completed within 12 hours of an RA (Receive Assistance) order.\n*5⃣ CONSTANT 10% FROM DOWNLINES*\nyou definitely don't need to refer to earn on WB but for those willing to build our community, here is a little something for your kindness.",
+        "probs": {
+          "credible": 0.2562,
+          "health_misinformation": 0.0026,
+          "political_propaganda": 0.0005,
+          "financial_scam": 0.7332,
+          "sensational_clickbait": 0.0004,
+          "urdu_misinformation": 0.007
+        },
+        "risk_score": 85,
+        "counted_as": "financial_scam",
+        "model_said": "financial_scam",
+        "red_flags": [
+          "link_risk"
+        ]
+      },
+      {
+        "username": "ndtv",
+        "group": "news_media",
+        "source": "caption",
+        "text": "#WATCH | BJP MP Ravi Kishan’s Lord Ram Look For Ayodhya Ki Ramleela Goes Viral\n\n#RaviKishan",
+        "full_text": "#WATCH | BJP MP Ravi Kishan’s Lord Ram Look For Ayodhya Ki Ramleela Goes Viral\n\n#RaviKishan",
+        "probs": {
+          "credible": 0.0121,
+          "health_misinformation": 0.0001,
+          "political_propaganda": 0.0001,
+          "financial_scam": 0.0001,
+          "sensational_clickbait": 0.9876,
+          "urdu_misinformation": 0.0001
+        },
+        "risk_score": 59,
+        "counted_as": "sensational_clickbait",
+        "model_said": "sensational_clickbait",
+        "red_flags": []
+      },
+      {
+        "username": "sajalaly",
+        "group": "pk_creator",
+        "source": "bio",
+        "text": "Wanderer 🤍\nIn awe of existence \nManaged by @fazi_niazi",
+        "full_text": "Wanderer 🤍\nIn awe of existence \nManaged by @fazi_niazi",
+        "probs": {
+          "credible": 0.0822,
+          "health_misinformation": 0.0006,
+          "political_propaganda": 0.0002,
+          "financial_scam": 0.001,
+          "sensational_clickbait": 0.9157,
+          "urdu_misinformation": 0.0002
+        },
+        "risk_score": 55,
+        "counted_as": "sensational_clickbait",
+        "model_said": "sensational_clickbait",
+        "red_flags": []
+      },
+      {
+        "username": "shraddhakapoor",
+        "group": "global_celeb",
+        "source": "caption",
+        "text": "Kanjoos bhaiyon ke liye good news laayi hoon",
+        "full_text": "Kanjoos bhaiyon ke liye good news laayi hoon",
+        "probs": {
+          "credible": 0.081,
+          "health_misinformation": 0.0001,
+          "political_propaganda": 0.0001,
+          "financial_scam": 0.0001,
+          "sensational_clickbait": 0.9179,
+          "urdu_misinformation": 0.0006
+        },
+        "risk_score": 55,
+        "counted_as": "sensational_clickbait",
+        "model_said": "sensational_clickbait",
+        "red_flags": []
+      },
+      {
+        "username": "jillianmichaels",
+        "group": "health_wellness",
+        "source": "bio",
+        "text": "BUSINESS & PRESS INQUIRIES:  Tap Link Tree Below",
+        "full_text": "BUSINESS & PRESS INQUIRIES:  Tap Link Tree Below",
+        "probs": {
+          "credible": 0.0668,
+          "health_misinformation": 0.0002,
+          "political_propaganda": 0.0003,
+          "financial_scam": 0.0527,
+          "sensational_clickbait": 0.8795,
+          "urdu_misinformation": 0.0005
+        },
+        "risk_score": 53,
+        "counted_as": "sensational_clickbait",
+        "model_said": "sensational_clickbait",
+        "red_flags": []
+      },
+      {
+        "username": "lahorefoodie",
+        "group": "pages_lifestyle",
+        "source": "bio",
+        "text": "Food | Fitness and Beauty Blog.",
+        "full_text": "Food | Fitness and Beauty Blog.",
+        "probs": {
+          "credible": 0.164,
+          "health_misinformation": 0.0002,
+          "political_propaganda": 0.0005,
+          "financial_scam": 0.0002,
+          "sensational_clickbait": 0.8351,
+          "urdu_misinformation": 0.0001
+        },
+        "risk_score": 50,
+        "counted_as": "sensational_clickbait",
+        "model_said": "sensational_clickbait",
+        "red_flags": []
+      }
+    ]
+  }
+}
