@@ -159,7 +159,7 @@ def picture_text(result):
         return "Not checked"
     band, p = d.get("band"), d.get("p_ai") or 0
     if band == "fake":
-        return f"AI-generated face ({p:.0%})" + (" - kill switch" if d.get("killswitch") else "")
+        return f"Looks AI-generated or retouched ({p:.0%})" + (" - kill switch" if d.get("killswitch") else "")
     if band == "real":
         return f"Real photo ({1 - p:.0%})"
     if band == "uncertain":

@@ -142,3 +142,41 @@ def test_media_not_found_reply_is_not_retried(monkeypatch):
         di.fetch_media_data("ABCdef123")
     assert "Media data not found" in str(e.value)
     assert len(calls) == 1
+
+
+def test_plain_429_is_waited_out_not_a_failed_scan(monkeypatch, no_wait):
+    """Seen live 2026-12-12: one posts request got HTTP 429 right after the plan
+    upgrade, the next worked. A refused request isn't charged, so ask again."""
+    monkeypatch.setattr(di, "_quota_out_until", 0.0)
+    calls = _script(monkeypatch, [_Reply(429, {"message": "Too many requests"}), FakeResponse(PROFILE)])
+    assert di.fetch_instagram_profile("leomessi")["followers"] == 517793028
+    assert len(calls) == 2
+
+
+def test_quota_block_is_rechecked_within_minutes_not_days(monkeypatch):
+    """After an upgrade the backend must not stay blocked until a restart."""
+    monkeypatch.setattr(di, "_quota_out_until", 0.0)
+    monkeypatch.setattr(di.requests, "post", lambda *a, **k: _Reply(
+        429, QUOTA_REPLY, {"X-RateLimit-Requests-Reset": str(3 * 86400)}))
+    with pytest.raises(di.QuotaExceededError):
+        di.fetch_instagram_profile("someone")
+    assert di._quota_out_until - di.time.time() <= di.QUOTA_RECHECK_SECONDS + 1
+    with pytest.raises(di.QuotaExceededError) as e:   # message still tells the real reset
+        di.fetch_engagement_data("someone")
+    assert "3 days" in str(e.value)
+
+
+def test_provider_error_list_is_waited_out_and_the_profile_loads(monkeypatch, no_wait):
+    """Live 2026-12-12: ["Some error occurred. Please try again later."] failed 3
+    of 14 scans (@imrankhan.pti, @virat.kohli, @selenagomez); a moment later the
+    same request worked. Now it waits and asks again instead of failing."""
+    hiccup = FakeResponse(["Some error occurred. Please try again later."])
+    calls = _script(monkeypatch, [hiccup, hiccup, FakeResponse(PROFILE)])
+    assert di.fetch_instagram_profile("leomessi")["followers"] == 517793028
+    assert len(calls) == 3
+
+
+def test_provider_error_that_never_clears_still_gives_a_clear_message(monkeypatch, no_wait):
+    _script(monkeypatch, [FakeResponse(["Some error occurred. Please try again later."])])
+    with pytest.raises(Exception, match="temporary problem on their side"):
+        di.fetch_instagram_profile("leomessi")

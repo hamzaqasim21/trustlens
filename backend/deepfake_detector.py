@@ -294,7 +294,7 @@ def analyze_image(img: Image.Image) -> dict:
     if conf < MIN_CONFIDENCE:
         band, msg = "uncertain", f"The model isn't sure either way ({p:.0%} AI-generated), so no verdict."
     elif p >= 0.5:
-        band, msg = "fake", f"The face looks AI-generated ({p:.0%} likely)."
+        band, msg = "fake", f"The face looks AI-generated or heavily retouched ({p:.0%} AI-like). Real studio photos with heavy retouching can look like this too."
     else:
         band, msg = "real", f"The face looks like a real photo ({1 - p:.0%} likely real)."
     return _result("success", band, p_ai=round(p, 4), confidence=round(conf, 4),

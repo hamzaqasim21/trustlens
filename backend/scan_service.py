@@ -163,8 +163,12 @@ def _unbacked_urdu_label(heard, assessment):
     label (misinfo_assessment.py), the label only counts when a rule backs it.
     """
     is_urdu = heard.get("language") == "ur"
-    return (is_urdu and assessment.get("misinformation_flag")
-            and not assessment.get("red_flags"))
+    # Since 2026-12-12 misinfo_assessment already sets an unbacked
+    # "urdu_misinformation" label aside for every text, so it is read from
+    # model_category here; the reel is still shown as "not scored, and why".
+    warned = (assessment.get("misinformation_flag")
+              or assessment.get("model_category") == "urdu_misinformation")
+    return bool(is_urdu and warned and not assessment.get("red_flags"))
 
 
 def _transcription_section(reel_media, heard, focus=None):

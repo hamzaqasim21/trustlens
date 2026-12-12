@@ -283,7 +283,7 @@ function Landing() {
             <div className="ig-checks-head">
               <div className="ig-checks-intro">
                 <span className="ig-ask">What?</span>
-                <p>Four checks run on every scan. Each scores the account on its own, then the Trust Score weighs them together, and says plainly when one couldn't run, instead of guessing.</p>
+                <p>Five checks run on every scan: the four below, plus an AI model that checks whether the profile picture is an AI-generated face. Each scores the account on its own, then the Trust Score weighs them together, and says plainly when one couldn't run, instead of guessing.</p>
               </div>
               <h2 className="ig-checks-title ig-display">Trust<br/>Checks</h2>
             </div>
@@ -433,7 +433,7 @@ function Landing() {
               </Reveal>
               <Reveal as="li" delay={180} className="ig-step">
                 <figure>
-                  <svg viewBox="0 0 300 200" role="img" aria-label="Illustration: four checks side by side">
+                  <svg viewBox="0 0 300 200" role="img" aria-label="Illustration: the checks side by side">
                     <rect width="300" height="200" fill="#00D4AA"/>
                     <rect width="300" height="200" fill="url(#dots-indigo)"/>
                     <g fontFamily="JetBrains Mono, monospace" fontSize="10.5" fontWeight="700" fill="#2B1140" textAnchor="middle">
@@ -448,7 +448,7 @@ function Landing() {
                   </svg>
                 </figure>
                 <span className="ig-step-num">STEP 3</span>
-                <h3>Four checks run</h3>
+                <h3>Five checks run</h3>
                 <p>Each check scores the account independently, and says so when it can't run, rather than filling in a number.</p>
               </Reveal>
               <Reveal as="li" delay={270} className="ig-step">

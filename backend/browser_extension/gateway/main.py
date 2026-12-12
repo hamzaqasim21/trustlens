@@ -358,7 +358,9 @@ async def _analyze(req: AnalyzeRequest):
     for i, (src, text) in enumerate(per_source):
         if src == "speech" and transcript.get("language") == "ur" and results[i].get("model_result"):
             judged = assess_text(text, lambda _t, m=results[i]["model_result"]: m)
-            if judged.get("misinformation_flag") and not judged.get("red_flags"):
+            warned = (judged.get("misinformation_flag")
+                      or judged.get("model_category") == "urdu_misinformation")
+            if warned and not judged.get("red_flags"):
                 transcript["not_counted"] = True
                 transcript["not_counted_reason"] = (
                     "the misinformation model gave this Urdu speech a warning label with no red flag to "

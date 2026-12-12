@@ -101,11 +101,14 @@ async def _ask_gemini(verdict: dict) -> str:
     }
 
     async with httpx.AsyncClient(timeout=25.0) as client:
+        # The key goes in a header, never in the URL: the request URL is printed
+        # in the gateway's log window, which was showing the key on screen
+        # (found 2026-12-12). Google accepts the key as "x-goog-api-key".
         r = await client.post(
             url,
-            params={"key": settings.gemini_api_key},
             json=payload,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json",
+                     "x-goog-api-key": settings.gemini_api_key},
         )
         r.raise_for_status()
         data = r.json()

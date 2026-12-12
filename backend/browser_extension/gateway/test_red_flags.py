@@ -64,8 +64,23 @@ def test_absurd_arithmetic_is_an_impossible_claim():
     assert "impossible_claim" in types_in("Earn $5000 per day with zero experience")
 
 
+def test_short_link_in_an_ordinary_brand_ad_is_not_link_risk():
+    """Real caption, @irfanjunejo, 2026-12-12: a sponsored Jubilee insurance /
+    Telemart post with bit.ly links. It used to be scored "financial scam 96"
+    and pulled a genuine creator down to Moderate Risk."""
+    ad = ("Phone snatch hona toh aam baat hai ab yahan lekin uske aagay ki kahani 2 taraf ja "
+          "sakti hai. Ya toh pareshani ka rasta ya @jubileegeneralinsurance ke sath asani ka "
+          "rasta. You choose! For more information on Jubilee Takaful Cover, visit: "
+          "https://bit.ly/TMJubilee Order your electronic products: https://bit.ly/TMOnlineStore")
+    assert "link_risk" not in types_in(ad)
+    assert "link_risk" not in types_in("New collection is live, shop now: https://bit.ly/summer-drop")
+
+
 def test_shortened_and_throwaway_links_are_link_risk():
-    assert "link_risk" in types_in("Sign up here https://bit.ly/3xYz")
+    assert "link_risk" in types_in("Earn daily profit, sign up here https://bit.ly/3xYz")
+    # The one real scam among 1,534 collected captions (@wealthbuilders_).
+    assert "link_risk" in types_in("People getting wealthy sharing testimonies on this telegram "
+                                   "link  https://t.me/joinchat/EKrhJkGlBcEzWYU7w0aj8w")
     assert "link_risk" in types_in("Join now http://freemoney.tk/offer")
     assert "link_risk" in types_in("Register at http://192.168.10.5/signup")
 

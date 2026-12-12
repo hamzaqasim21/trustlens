@@ -11,12 +11,12 @@ import { scanPath } from '../lib/scanFlow'
 import { formatDateTime, toneFor, toneFromColor } from '../lib/verdict'
 import './Results.css'
 
-// How many texts the AI labelled "financial scam" or "health misinformation"
-// without concrete wording to back it up. Those two labels were measured to
-// fire on ordinary adverts and news (see backend/misinfo_assessment.py) and
-// are not counted in the score, but the page says so openly rather than
-// hiding that the AI raised them.
-const NEEDS_RED_FLAG = ['financial_scam', 'health_misinformation']
+// How many texts the AI labelled "financial scam", "health misinformation" or
+// "Urdu misinformation" without concrete wording to back it up. Those labels
+// were measured to fire on ordinary adverts, news and any Urdu text (see
+// backend/misinfo_assessment.py, NEEDS_RED_FLAG) and are not counted in the
+// score, but the page says so openly rather than hiding that the AI raised them.
+const NEEDS_RED_FLAG = ['financial_scam', 'health_misinformation', 'urdu_misinformation']
 function uncorroboratedScamLabels(sources) {
   return (sources || []).filter(
     (s) => s.status === 'success' && NEEDS_RED_FLAG.includes(s.model_category) && !s.corroborated,
@@ -135,7 +135,7 @@ function buildSummary(result) {
   const df = result.deepfake_analysis
   if (df && df.status === 'success' && (df.band === 'real' || df.band === 'fake')) {
     parts.push(df.band === 'fake'
-      ? `the profile picture looks AI-generated (${Math.round(df.p_ai * 100)}%)`
+      ? `the profile picture looks AI-generated or heavily retouched (${Math.round(df.p_ai * 100)}% AI-like)`
       : 'the profile picture looks like a real photo')
   }
 
@@ -162,7 +162,7 @@ function deepfakeView(df) {
   if (df.status !== 'success') return { value: 'n/a', sub: df.message || 'the picture couldn’t be checked', chip: 'Not checked', tone: 'neutral' }
   switch (df.band) {
     case 'fake':
-      return { value: `${Math.round(df.p_ai * 100)}% AI`, sub: 'the face looks AI-generated', chip: 'AI-generated face', tone: 'bad' }
+      return { value: `${Math.round(df.p_ai * 100)}% AI`, sub: 'looks AI-generated or heavily retouched', chip: 'Looks AI-made', tone: 'bad' }
     case 'real':
       return { value: `${Math.round((1 - df.p_ai) * 100)}% real`, sub: 'the face looks like a real photo', chip: 'Real photo', tone: 'ok' }
     case 'uncertain':
@@ -514,8 +514,8 @@ function ScoreBreakdown({ result }) {
             ? `The worst result came from ${sourceName(misinfo.source)}: "${misinfo.text_preview}", counted as "${misinfo.primary_category.replace(/_/g, ' ')}". ${misinfo.note || ''}`
             : 'Nothing concerning was counted.') +
           (setAside > 0
-            ? ` The AI also labelled ${setAside} ${setAside === 1 ? 'text' : 'texts'} "financial scam" or "health misinformation" without any concrete scam or cure wording in ${setAside === 1 ? 'it' : 'them'}; ` +
-              "those labels weren't counted: on real Instagram captions they mostly fire on ordinary adverts and news."
+            ? ` The AI also labelled ${setAside} ${setAside === 1 ? 'text' : 'texts'} "financial scam", "health misinformation" or "Urdu misinformation" without any concrete scam or cure wording in ${setAside === 1 ? 'it' : 'them'}; ` +
+              "those labels weren't counted: on real Instagram text they mostly fire on ordinary adverts, news and any Urdu writing."
             : '')
         ) : null}
         metrics={misinfoApplicable ? [

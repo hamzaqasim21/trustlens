@@ -111,9 +111,15 @@ _PATTERNS: dict[str, list[str]] = {
         r"\bzero\s+effort\b.{0,20}\b(?:income|profit|money)",
     ],
     "link_risk": [
-        # URL shorteners hide the destination, which is the point of using one
-        # in a scam. Legitimate brands rarely need them in an IG caption.
-        r"\b(?:bit\.ly|tinyurl\.com|goo\.gl|t\.me|cutt\.ly|rb\.gy|is\.gd|ow\.ly|shorturl\.at|rebrand\.ly)\b",
+        # Telegram / WhatsApp group invites: the usual channel for "join and
+        # get rich" schemes (the one real scam among 1,534 collected captions
+        # was a t.me/joinchat "get wealthy" invite).
+        r"\b(?:t\.me|telegram\.me|chat\.whatsapp\.com)/\S+",
+        # Plain URL shorteners (bit.ly etc.) are NOT matched here on their own:
+        # real brand ads use them (live 2026-12-12: a Jubilee insurance /
+        # Telemart ad on @irfanjunejo was scored "financial scam 96" because of
+        # its bit.ly links). They count only next to money-making talk; see
+        # _shortened_money_link() below.
         # Free TLDs overwhelmingly used for throwaway phishing domains.
         r"https?://[^\s]*\.(?:tk|ml|ga|cf|gq)\b",
         # A bare IP address instead of a domain name.
@@ -244,6 +250,31 @@ def _shouting(text: str) -> dict | None:
     }
 
 
+_SHORTENER_RE = re.compile(
+    r"\b(?:bit\.ly|tinyurl\.com|goo\.gl|cutt\.ly|rb\.gy|is\.gd|ow\.ly|shorturl\.at|rebrand\.ly)/\S*",
+    re.IGNORECASE)
+_MONEY_TALK_RE = re.compile(
+    r"\b(?:earn(?:ing)?s?|income|profits?|returns?|invest(?:ing|ment|ments)?|crypto|bitcoin|btc|usdt|"
+    r"forex|trading|deposit|wealth(?:y)?|get\s+rich|double\s+your|payouts?|withdraw(?:al)?|"
+    r"kamai|kamayen|kamao)\b",
+    re.IGNORECASE)
+
+
+def _shortened_money_link(text: str) -> dict | None:
+    """A hidden-destination link next to money-making talk ("earn daily profit:
+    bit.ly/x") is a scam pattern; the same link in a shop or insurance ad is not."""
+    links = [m.group(0) for m in _SHORTENER_RE.finditer(text)]
+    if not links or not _MONEY_TALK_RE.search(text):
+        return None
+    return {
+        "type": "link_risk",
+        "title": FLAG_TITLE["link_risk"],
+        "severity": FLAG_SEVERITY["link_risk"],
+        "detail": f'shortened link next to money talk: "{links[0]}"',
+        "match_count": len(links),
+    }
+
+
 def detect_red_flags(text: str) -> list[dict]:
     """Returns every red flag found in `text`.
 
@@ -259,6 +290,9 @@ def detect_red_flags(text: str) -> list[dict]:
     for extra in (_hashtag_stuffing(text), _shouting(text)):
         if extra:
             flags.append(extra)
+    money_link = _shortened_money_link(text)
+    if money_link and not any(f["type"] == "link_risk" for f in flags):
+        flags.append(money_link)
 
     order = {"high": 0, "medium": 1, "low": 2}
     flags.sort(key=lambda f: (order[f["severity"]], f["type"]))

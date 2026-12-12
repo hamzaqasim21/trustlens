@@ -321,3 +321,26 @@ def test_benchmarks_are_hypeauditors_2026_industry_medians():
     # Netflix on 2026-10-21: 0.39% on 42.5M followers was "Suspicious" against
     # the old unsourced 0.8%; at the industry median it is healthy.
     assert analyze_engagement(42_545_552, 162_172, 1_856, 100)["status"] == "Healthy"
+
+
+def _urdu_says_misinfo(text):
+    scores = {"credible": 0.03, "health_misinformation": 0.0, "political_propaganda": 0.01,
+              "financial_scam": 0.0, "sensational_clickbait": 0.01, "urdu_misinformation": 0.95}
+    return {"status": "success", "primary_category": "urdu_misinformation", "confidence": 0.95,
+            "risk_score": 95, "category_scores": scores}
+
+
+def test_unbacked_urdu_label_on_a_caption_is_not_counted():
+    """Live 2026-12-12: Babar Azam's flag caption, BBC Urdu news and an HBL ad were
+    all 'Urdu misinformation'. On the test set the model gives that label to every
+    Urdu text (40 fake and 50 genuine), so on its own it says nothing."""
+    from misinfo_assessment import assess_text
+    a = assess_text("آج کا دن اس پرچم کے نام جس کا ستارہ ہمارے سینے پہ سجتا ہے تو چاند ہمارے ماتھے پہ", _urdu_says_misinfo)
+    assert not a["misinformation_flag"] and a["risk_score"] < 10
+    assert a["model_category"] == "urdu_misinformation" and "Urdu" in a["note"]
+
+
+def test_urdu_text_with_a_scam_pattern_still_counts():
+    from misinfo_assessment import assess_text
+    a = assess_text("ہماری سکیم میں guaranteed 50% monthly returns ملیں گے، ابھی invest کریں", _urdu_says_misinfo)
+    assert a["misinformation_flag"] and a["risk_score"] >= 85

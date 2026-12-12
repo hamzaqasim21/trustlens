@@ -60,7 +60,13 @@ import re
 
 # Classes measured to over-fire on real Instagram text: they only count when a
 # hard red flag backs them up.
-NEEDS_RED_FLAG = ("financial_scam", "health_misinformation")
+# urdu_misinformation added 2026-12-12: on the held-out test set the model gave
+# that label to ALL 90 Urdu-script texts (40 fake AND 50 genuine), i.e. it
+# detects the Urdu script, not misinformation (hence its 44% precision); live,
+# it flagged 15 of 16 ordinary Urdu bios/captions (BBC Urdu news, Babar Azam's
+# flag caption, an HBL ad). Urdu reel speech already had this rule
+# (scan_service._unbacked_urdu_label).
+NEEDS_RED_FLAG = ("financial_scam", "health_misinformation", "urdu_misinformation")
 
 # Fewer real words than this and the AI's label alone is not used.
 MIN_WORDS = 5
@@ -151,6 +157,10 @@ def assess_text(text, classify):
             note = ("The AI labelled this 'health misinformation', but no concrete health-scam wording "
                     "(such as a cure or miracle claim) was found, so it wasn't counted — on real "
                     "captions that label mostly fires on ordinary news.")
+        elif model_category == "urdu_misinformation":
+            note = ("The AI labelled this 'Urdu misinformation', but no concrete scam pattern was "
+                    "found, so it wasn't counted — on test data the model gave that label to every "
+                    "Urdu text, genuine or fake, so on its own it says nothing.")
         elif model_category in LABEL_PRECISION and LABEL_PRECISION[model_category] < 0.8:
             label = model_category.replace("_", " ")
             note = (f"The AI labelled this '{label}', a label that was right "

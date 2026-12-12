@@ -306,7 +306,7 @@ TL.ui = (function () {
       // the website). Only shown when it actually reached a verdict.
       const pic = verdict.profile_picture || {};
       if (pic.status === "success" && pic.band) {
-        const text = pic.band === "fake" ? `Profile picture looks AI-generated (${Math.round(pic.p_ai * 100)}%)`
+        const text = pic.band === "fake" ? `Profile picture looks AI-generated or heavily retouched (${Math.round(pic.p_ai * 100)}%)`
           : pic.band === "real" ? "Profile picture looks like a real photo"
           : pic.band === "uncertain" ? "Profile picture: no clear verdict, not scored"
           : "Profile picture has no face, so it isn't checked";

@@ -37,6 +37,11 @@ class QuotaExceededError(Exception):
 # later calls fail at once with the same clear message instead of each waiting
 # on the network for a refusal (refused requests aren't charged, just slow).
 _quota_out_until = 0.0
+_quota_resets_at = 0.0
+# Never stop asking for longer than this, even if RapidAPI says the month resets
+# in days: after a plan upgrade (or a stale reply sent right after one) scans
+# must start working again without restarting the backend.
+QUOTA_RECHECK_SECONDS = 5 * 60
 
 
 def _quota_message(seconds_left: float) -> str:
@@ -48,15 +53,15 @@ def _quota_message(seconds_left: float) -> str:
 
 
 def _check_quota():
-    left = _quota_out_until - time.time()
-    if left > 0:
-        raise QuotaExceededError(_quota_message(left))
+    now = time.time()
+    if _quota_out_until - now > 0:
+        raise QuotaExceededError(_quota_message(max(_quota_resets_at - now, 60)))
 
 
 def _http_error(response, label) -> Exception:
     """A readable error for a non-200 reply. The old message was just
     "failed with status 429", which hid RapidAPI's own reason."""
-    global _quota_out_until
+    global _quota_out_until, _quota_resets_at
     try:
         message = str((response.json() or {}).get("message") or "")
     except ValueError:
@@ -66,7 +71,8 @@ def _http_error(response, label) -> Exception:
             reset = float(response.headers.get("X-RateLimit-Requests-Reset") or 3600)
         except ValueError:
             reset = 3600.0
-        _quota_out_until = time.time() + reset
+        _quota_resets_at = time.time() + reset
+        _quota_out_until = time.time() + min(reset, QUOTA_RECHECK_SECONDS)
         return QuotaExceededError(_quota_message(reset))
     if response.status_code == 429:
         return Exception(f"{label} is limiting requests right now (too many in a short time). "
@@ -76,6 +82,14 @@ def _http_error(response, label) -> Exception:
                          f"{message or 'check RAPIDAPI_KEY in backend/.env and the RapidAPI subscription'}")
     return Exception(f"{label} failed with status {response.status_code}"
                      + (f": {message}" if message else ""))
+
+
+class ProviderHiccup(Exception):
+    """The provider answered with something that isn't data, e.g. the reply
+    ["Some error occurred. Please try again later."] seen live on 2026-12-12 for
+    @imrankhan.pti, @virat.kohli and @selenagomez (3 of 14 scans); the same
+    requests worked moments later."""
+    pass
 
 
 def _post_with_retry(url, headers, payload, timeout, label):
@@ -113,8 +127,8 @@ def _post_with_retry(url, headers, payload, timeout, label):
                 continue
         return response
     if isinstance(last_exc, ValueError):
-        raise Exception(f"{label} sent an unexpected reply twice in a row. "
-                        f"This is a temporary problem on their side - please try again shortly.")
+        raise ProviderHiccup(f"{label} sent an unexpected reply twice in a row. "
+                             f"This is a temporary problem on their side - please try again shortly.")
     raise TimeoutError(
         f"{label} took too long to respond, twice in a row (over {timeout}s each time). "
         f"This is a temporary network issue, not a problem with the username — please try again shortly."
@@ -134,13 +148,33 @@ def _provider_busy(data) -> bool:
     return isinstance(data, dict) and bool(_BUSY.search(str(data.get("error") or "")))
 
 
+def _rate_limited(response) -> bool:
+    """HTTP 429 "too many requests" from RapidAPI itself, NOT the monthly quota.
+    Seen live on 2026-12-12 right after the plan upgrade: one posts request got
+    429, the same request a moment later worked. Refused requests aren't charged,
+    so waiting and asking again costs nothing."""
+    if response.status_code != 429:
+        return False
+    try:
+        message = str((response.json() or {}).get("message") or "")
+    except ValueError:
+        message = ""
+    return not re.search(r"quota", message, re.I)
+
+
 def _post_json_patiently(url, headers, payload, timeout, label):
-    """_post_with_retry, plus up to two waits when the provider says it is busy.
-    Returns (response, data)."""
+    """_post_with_retry, plus up to two waits when the provider says it is busy
+    (in its reply, as an HTTP 429, or with a hiccup reply). Returns (response, data)."""
     for wait in (*BUSY_WAITS, None):
-        response = _post_with_retry(url, headers, payload, timeout, label)
+        try:
+            response = _post_with_retry(url, headers, payload, timeout, label)
+        except ProviderHiccup:
+            if wait is None:
+                raise
+            time.sleep(wait)
+            continue
         data = response.json() if response.status_code == 200 else None
-        if wait is None or not _provider_busy(data):
+        if wait is None or not (_provider_busy(data) or _rate_limited(response)):
             return response, data
         time.sleep(wait)
 

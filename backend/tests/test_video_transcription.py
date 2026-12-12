@@ -289,7 +289,7 @@ def test_unbacked_urdu_label_on_speech_is_shown_but_not_scored(pipeline, monkeyp
     result = scan_service.analyze_username("some.creator")
     item = result["video_transcription"]["items"][0]
     assert not item["counted"] and "Urdu speech" in item["not_counted_reason"]
-    assert item["assessment"]["primary_category"] == "urdu_misinformation"   # still shown
+    assert item["assessment"]["model_category"] == "urdu_misinformation"   # the AI label is still shown
     assert result["misinformation_analysis"]["source"] != "reel_speech"
 
 

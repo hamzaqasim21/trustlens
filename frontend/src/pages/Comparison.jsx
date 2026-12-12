@@ -55,7 +55,7 @@ function pictureText(r) {
   if (!d) return 'n/a'
   if (d.status === 'skipped') return 'No profile picture'
   if (d.status !== 'success') return 'Not checked'
-  if (d.band === 'fake') return `AI-generated face (${Math.round(d.p_ai * 100)}%)`
+  if (d.band === 'fake') return `Looks AI-made or retouched (${Math.round(d.p_ai * 100)}%)`
   if (d.band === 'real') return `Real photo (${Math.round((1 - d.p_ai) * 100)}%)`
   if (d.band === 'uncertain') return 'No verdict (unsure)'
   return 'No face (not applicable)'
@@ -218,7 +218,7 @@ function Comparison() {
           <span className="tl-eyebrow">Compare up to {MAX} profiles</span>
           <h1 className="tl-display cmp-title">This<br /><span className="tl-grad-text">or that?</span></h1>
           <p className="tl-lede">
-            Choosing between creators for a campaign? Every account goes through the same four checks, side by side,
+            Choosing between creators for a campaign? Every account goes through the same five checks, side by side,
             with a radar chart, a bar chart and a PDF report you can share. Each one is a real scan, saved to your dashboard.
           </p>
 
