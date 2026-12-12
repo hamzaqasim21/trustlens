@@ -20,6 +20,9 @@ Hamza Qasim (231556) · Ali Ahmad (231667) · Umar Zubair (231601) · Supervisor
 | Trust Score had 4 checks | **5 checks** (profile picture added, weight 10) |
 | Security: hashing, JWT, admin checks | **Added:** a brute-force limit on login and email codes, a server-side username check, and `show_db.py` to show the database live |
 | Scope progress ~71% | **11 of 12 modules fully done, 1 partly (~96%)** |
+| *(12 Dec live test)* Every Urdu caption was flagged "Urdu misinformation" | The Urdu label now needs a red flag too: the model gave it to **every** Urdu test text, genuine or fake (section 5, Module 6) |
+| *(12 Dec live test)* A bit.ly link made a normal ad look like a scam | Short links count only next to money talk; Telegram / WhatsApp invites always count |
+| *(12 Dec live test)* 3 of 14 famous-account scans failed on a RapidAPI hiccup | Hiccups are waited out and retried: all 16 accounts scanned |
 
 ---
 
@@ -85,7 +88,7 @@ Three kinds of harm happen through influencers (all from our scope document):
 **What makes it different from HypeAuditor or Social Blade:** those tools are paid, built for marketers, and keep their formulas secret. TrustLens:
 
 - shows exactly how every score was made;
-- reads **Urdu**, in captions and in speech;
+- reads Urdu captions and **listens to Urdu reels** (with an honest limit on judging Urdu, see Module 6);
 - checks **Pakistani doctor registrations (PMDC)**;
 - works **inside Instagram** through the extension.
 
@@ -397,10 +400,11 @@ The scope document lists **12 modules**. Here is the honest status of each.
 
 **The hybrid ("AI checked by rules"). Say it this way:**
 
-- **"Scam" and "health" labels need proof.** They count only when a concrete red flag backs them: guaranteed returns, "cures diabetes", "you have won a prize", a disguised link. *Why?* The scam class learned from SMS adverts that any promotion is a scam ("use my code for 10% off"). The health class learned from COVID news that **any news** is health misinformation (Al Jazeera, Reuters, even Ronaldo's "@WHOOP, now available in Arabic").
+- **"Scam", "health" and "Urdu misinformation" labels need proof.** They count only when a concrete red flag backs them: guaranteed returns, "cures diabetes", "you have won a prize", a disguised link. *Why?* The scam class learned from SMS adverts that any promotion is a scam ("use my code for 10% off"). The health class learned from COVID news that **any news** is health misinformation (Al Jazeera, Reuters, even Ronaldo's "@WHOOP, now available in Arabic").
 - **A hard red flag always counts**, even if the AI said "credible".
 - **Other labels count by how often they were right** on the test set (political propaganda counts 49%).
 - **Texts under 5 real words** ("#BiggBoss20") aren't judged by the AI alone.
+- **Short links (bit.ly)** are a red flag only next to money talk ("earn daily profit: bit.ly/…"). Brands use them in normal ads (a Jubilee insurance ad on Irfan Junejo's account). **Telegram / WhatsApp group invites** always count: the one real scam among our 1,534 collected captions was a Telegram "get wealthy" invite.
 - **12 kinds of red flags**, as rules in `backend/red_flags.py`.
 
 **Real-world evidence (1,534 real bios and captions, 150 accounts, every risky one read by hand):**
@@ -409,6 +413,14 @@ The scope document lists **12 modules**. Here is the honest status of each.
 - Both genuinely suspicious captions are still caught ("the NEXT MIRACLE DRUG", a "get wealthy on this telegram link" post).
 
 **The cost, said honestly:** on the old test set the hybrid now misses 24.6% of misinformation (was 16.8%), mostly formal COVID claims with no scam wording. We chose this trade on real-world evidence: every AI-only health flag on real accounts was a false alarm.
+
+**The Urdu finding (found in the 12 December live test; say it honestly if asked about Urdu):**
+
+- On the held-out test set, the model gave the "Urdu misinformation" label to **all 90 Urdu texts**: the 40 fake ones *and* the 50 genuine ones. It learned to spot the **Urdu script**, not misinformation. That is exactly why that class's precision was 44% (40 right out of 90).
+- Live, it flagged 15 of 16 ordinary Urdu captions: BBC Urdu news, Babar Azam's caption about the flag, an HBL bank ad.
+- **So that label now only counts with a red flag**, like "scam" and "health". Babar Azam went from 83.6 to **98.2**, BBC Urdu from 67.9 to **83.7**.
+- **Honest cost:** Urdu fake *news* (without scam wording) is no longer caught by the AI alone. But the old rule only "caught" it by flagging every Urdu text. Scam wording in Urdu posts ("guaranteed returns", "invest", Roman Urdu "kamao") is still caught by the rules.
+- **What to say:** "Our model reads Urdu, but our own test showed it cannot tell Urdu fake news from real Urdu news, so we don't let that label lower anyone's score on its own. Fixing it needs a better Urdu dataset; that's future work."
 
 **Live example to quote:** "This one root cures diabetes. Doctors hate this trick." The AI said *political propaganda*, but the rule caught the health claim, so it was still flagged.
 
@@ -472,6 +484,7 @@ At 320 px: precision 97.2%, recall 94.1%. Real Instagram check: Messi, Ronaldo, 
 
 - Newer generators (Midjourney, Flux, DALL-E 3) and beauty filters were not in training.
 - A **stolen real photo** looks real (catching that needs a reverse image search).
+- **Heavily retouched studio photos can look AI-made.** Live example: Wasim Akram's real, professionally retouched portrait came back 99.8% "AI-like". That is the 5.5% false-alarm rate in action. It's why the screen now says "looks AI-generated **or heavily retouched**", why it only counts 10%, and why the kill switch is off. He still scores 73.4 Trusted.
 - Only the profile picture is checked, not post images.
 
 ---
@@ -823,7 +836,7 @@ Each check gets a mark out of 100, and each has a **weight**. The weights come f
 | # | Show | Say (short) | Time |
 |---|---|---|---|
 | 1 | **Landing page** | The 60-second story | 1 min |
-| 2 | Log in, **Scan** `cristiano` or `garyvee` | "Live Instagram data, fetched right now" | 30 s |
+| 2 | Log in, **Scan** `cristiano`, `garyvee`, `mahirahkhan` or `babarazam` | "Live Instagram data, fetched right now" | 30 s |
 | 3 | **Results top:** verdict, score, one-line summary | "One number and one plain sentence" | 1 min |
 | 4 | **The five checks**, the **profile picture** card, and **"What the reels actually say"** | "It checked his picture for an AI face, and it listened to his last 3 reels" | 1.5 min |
 | 5 | **Show the breakdown** | "Every score and every weight; nothing hidden" | 1 min |
@@ -950,6 +963,15 @@ The live model judges **the account itself**. Checking followers needs the follo
 **Q: Ronaldo is "97% genuine" but couldn't his followers be bots?**
 Yes, and we say so on the Results page: the model checks the account, not its followers. The **engagement** check is our signal for bought followers.
 
+**Q: Why is NatGeo only "Moderate Risk" (69.7)?**
+Because Instagram really reports about 24,000 likes per post on 267 million followers: 0.009%, far below the 0.33% industry median for mega accounts. Every other check is clean. The number is computed correctly; NatGeo's audience simply engages very little for its size. Brands and news pages often do (Nike 0.09%).
+
+**Q: Wasim Akram's picture came out "AI-like". Is your model broken?**
+No, it's the measured false-alarm rate: 5.5% of real photos at Instagram size. A heavily retouched studio portrait has the smooth skin the model associates with AI faces. That's why the screen says "AI-generated or heavily retouched", the check counts only 10%, and the kill switch is off. He is still Trusted (73.4).
+
+**Q: Does it really detect Urdu misinformation?**
+Honestly, not on its own. Our test showed the model labels every Urdu text as misinformation, so that label only counts when a concrete scam pattern backs it. It does read and transcribe Urdu, and it catches Urdu scam wording through the rules.
+
 **Q: Explain Manhattan distance and Louvain.**
 
 - **Manhattan:** add up the difference on each feature, like walking city blocks.
@@ -1013,7 +1035,8 @@ The database switches to PostgreSQL with one setting; each model is loaded once 
 
 **Q: How did you test it?**
 
-- **135 backend and 75 extension automated tests.**
+- **141 backend and 76 extension automated tests.**
+- **A live test on the Pro plan (12 December):** 94 of 94 end-to-end checks with real Instagram data, 16 famous accounts scanned, and the extension gateway tested on real reels.
 - An 87-step check of every feature on a throwaway database.
 - A 20-attack security test.
 - 33 pages opened in a real browser as every account type, with 0 errors.
@@ -1045,8 +1068,8 @@ The database switches to PostgreSQL with one setting; each model is loaded once 
 
 1. **The follower-network method runs offline**, because Instagram blocks follower lists. The live model checks the account, not its followers.
 2. **The fake-account model** can flag brand-new genuine accounts.
-3. **Misinformation:** "scam" was trained on SMS spam (a stand-in) and "health" on COVID news. Accuracy is 77%. The hybrid misses more formal misinformation (24.6%) to avoid false alarms on real accounts.
-4. **Deepfake:** newer generators and filters aren't in training; stolen real photos look real; only the profile picture is checked; the kill switch is off.
+3. **Misinformation:** "scam" was trained on SMS spam (a stand-in) and "health" on COVID news. The Urdu label can't tell real from fake Urdu text, so it needs a red flag. Accuracy is 77%. The hybrid misses more formal misinformation (24.6%) to avoid false alarms on real accounts.
+4. **Deepfake:** newer generators, filters and heavy retouching aren't in training (a retouched real portrait can look AI-made); stolen real photos look real; only the profile picture is checked; the kill switch is off.
 5. **Speech:** the "base" model, so Urdu transcripts are rough; only English and Urdu are scored; no reading of on-screen text.
 6. **Credential check** proves a registered doctor has the name, not that it's the same person. Only doctors can be checked.
 7. **Engagement:** brands and news pages naturally have low engagement and can look "Suspicious".
@@ -1079,7 +1102,8 @@ The database switches to PostgreSQL with one setting; each model is loaded once 
 | Worked example | Ronaldo: 97 / 71.5 / 94 / 100 → **90.1 Trusted** |
 | Security | 5 wrong tries → 15-min block · codes 10 min · bcrypt · JWT 7 days · **20/20 attack tests** |
 | Scan time | ~15–40 s |
-| Tests | **135 backend + 75 extension** |
+| **Live test, 12 Dec (Pro plan)** | **94/94** end-to-end checks · 16 famous accounts all scanned · ~4 RapidAPI requests per scan |
+| Tests | **141 backend + 76 extension** |
 | Scope progress | **11 full + 1 partial ≈ 96%** |
 
 ---
