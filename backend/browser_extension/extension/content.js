@@ -224,6 +224,82 @@ TL.ui = (function () {
     while (badge.lastChild && badge.lastChild !== row) badge.removeChild(badge.lastChild);
   }
 
+  /** What the reel says out loud: always shown once the audio was heard, so
+   * the viewer sees what the speech check was based on (or that there was no
+   * speech to check). textContent only: it is machine output from a
+   * stranger's audio, still untrusted. */
+  function transcriptBox(tr) {
+    const box = el("div", "tl-transcript");
+    const text = (tr.text || "").trim();
+    if (!text) {
+      box.appendChild(el("div", "tl-transcript-head", "No speech in this reel"));
+      box.appendChild(el("div", "tl-transcript-meta", tr.no_audio
+        ? "This video has no sound track, so nothing spoken could be checked for misinformation."
+        : "Only music, background sound or silence was heard, so there was nothing spoken " +
+          "to check for misinformation."));
+      return box;
+    }
+    if (tr.is_reliable === false) {
+      box.appendChild(el("div", "tl-transcript-head", "No clear speech (sounds like music or singing)"));
+      box.appendChild(el("div", "tl-transcript-meta",
+        "Not checked for misinformation: " + (tr.unclear_reason || "the audio was unclear") + "."));
+      const guess = el("div", "tl-transcript-meta",
+        `What the speech model guessed (not used): “${text.slice(0, 140)}”`);
+      guess.dir = "auto";
+      box.appendChild(guess);
+      return box;
+    }
+    box.appendChild(el("div", "tl-transcript-head", "What the video said"));
+    const body = el("div", "tl-transcript-body", text);
+    body.dir = "auto";              // Urdu reads right to left
+    box.appendChild(body);
+    if (tr.translation) {
+      box.appendChild(el("div", "tl-transcript-head", "In English (Whisper's translation)"));
+      box.appendChild(el("div", "tl-transcript-body", tr.translation));
+    }
+    const used = !tr.not_counted;
+    box.appendChild(el("div", "tl-transcript-used " + (used ? "tl-used-yes" : "tl-used-no"),
+      used
+        ? (tr.scored_from_translation
+            ? "Checked for misinformation (the English translation was checked)"
+            : "Checked for misinformation")
+        : "Not used for the score: " + (tr.not_counted_reason || "")));
+
+    const bits = [];
+    if (tr.language) {
+      bits.push("Language: " + (tr.language_name || String(tr.language).toUpperCase()) +
+        (typeof tr.confidence === "number"
+          ? ` (${Math.round(tr.confidence * 100)}% sure of the language)` : ""));
+    }
+    if (tr.video_seconds && tr.listened_seconds && tr.video_seconds > tr.listened_seconds + 2) {
+      const len = tr.video_seconds >= 120
+        ? Math.round(tr.video_seconds / 60) + "-min" : Math.round(tr.video_seconds) + "s";
+      bits.push(`Heard the first ${Math.round(tr.listened_seconds)}s of a ${len} video`);
+    }
+    if (tr.engine) bits.push("Transcribed by " + tr.engine + (tr.via ? " from the " + tr.via : ""));
+    if (tr.quality_note) bits.push(tr.quality_note);
+    if (bits.length) box.appendChild(el("div", "tl-transcript-meta", bits.join(" · ")));
+    return box;
+  }
+
+  /** The words heard so far, while the reel is still being listened to. */
+  function setLiveTranscript(badge, text) {
+    if (!text || !text.trim()) return;
+    let box = badge.querySelector(".tl-transcript-live");
+    if (!box) {
+      box = el("div", "tl-transcript tl-transcript-live");
+      box.appendChild(el("div", "tl-transcript-head", "Hearing now…"));
+      const body = el("div", "tl-transcript-body");
+      body.dir = "auto";
+      box.appendChild(body);
+      const scoreCardEl = badge.querySelector(".tl-score");
+      if (scoreCardEl && scoreCardEl.nextSibling) badge.insertBefore(box, scoreCardEl.nextSibling);
+      else badge.appendChild(box);
+    }
+    badge.classList.remove("tl-collapsed");     // the words are the point: show them
+    box.querySelector(".tl-transcript-body").textContent = text.trim();
+  }
+
   /** Paint a finished verdict. */
   function render(badge, verdict, ctx) {
     const level = verdict.level || "unknown";
@@ -232,7 +308,11 @@ TL.ui = (function () {
     // you can click. Hiding a real warning behind a click would defeat the
     // point of the badge, but "caution" and below are exactly the states that
     // were previously covering every reel in text nobody needed to read.
-    if (level === "danger" || level === "warning") {
+    // A badge that is open because the viewer was reading the live
+    // transcript stays open for the final result, so the words don't vanish.
+    const keepOpen = !badge.classList.contains("tl-collapsed") &&
+      !!(verdict.transcript && verdict.transcript.available);
+    if (level === "danger" || level === "warning" || keepOpen) {
       badge.classList.remove("tl-collapsed");
     } else {
       badge.classList.add("tl-collapsed");
@@ -340,40 +420,7 @@ TL.ui = (function () {
     // the verdict derived from it. textContent-only, like everything else here:
     // the transcript is machine output from a stranger's audio, still untrusted.
     const tr = verdict.transcript;
-    if (tr && tr.available && (tr.text || "").trim()) {
-      const box = el("div", "tl-transcript");
-      if (tr.is_reliable === false) {
-        // On music the speech model "hears" words that aren't there (seen:
-        // Russian "musical intro" on a Pakistani news reel). Showing that as
-        // what the video said would mislead; it isn't scored either.
-        box.appendChild(el("div", "tl-transcript-head", "No clear speech (likely music)"));
-        box.appendChild(el("div", "tl-transcript-meta",
-          `The speech model's unsure guess, ignored: “${tr.text.trim().slice(0, 140)}”`));
-      } else {
-        box.appendChild(el("div", "tl-transcript-head", "What the video said"));
-        const body = el("div", "tl-transcript-body", tr.text.trim());
-        body.dir = "auto";            // Urdu reads right to left
-        box.appendChild(body);
-      }
-
-      const bits = [];
-      if (tr.language) {
-        bits.push("Language: " + (tr.language_name || String(tr.language).toUpperCase()) +
-          (typeof tr.confidence === "number"
-            ? ` (${Math.round(tr.confidence * 100)}% sure of the language)` : ""));
-      }
-      if (tr.video_seconds && tr.listened_seconds && tr.video_seconds > tr.listened_seconds + 2) {
-        const len = tr.video_seconds >= 120
-          ? Math.round(tr.video_seconds / 60) + "-min" : Math.round(tr.video_seconds) + "s";
-        bits.push(`Heard the first ${Math.round(tr.listened_seconds)}s of a ${len} video`);
-      }
-      if (tr.engine) bits.push("Transcribed by " + tr.engine + (tr.via ? " from the " + tr.via : ""));
-      if (tr.quality_note) bits.push(tr.quality_note);
-      if (tr.is_reliable === false) bits.push("unclear audio, so not used for the score");
-      else if (tr.not_counted && tr.not_counted_reason) bits.push("Not used for the score: " + tr.not_counted_reason);
-      if (bits.length) box.appendChild(el("div", "tl-transcript-meta", bits.join(" · ")));
-      badge.appendChild(box);
-    }
+    if (tr && tr.available) badge.appendChild(transcriptBox(tr));
 
     // Actions
     const actions = el("div", "tl-actions");
@@ -427,7 +474,7 @@ TL.ui = (function () {
     }
   }
 
-  return { makeBadge, setIdle, setPending, setError, setProgress, setListening, render };
+  return { makeBadge, setIdle, setPending, setError, setProgress, setListening, setLiveTranscript, render };
 })();
 
 /* ---------------------------------------------------------------------- *
@@ -553,6 +600,7 @@ TL.analyzePost = async function (postData, badge, { transcribe = false } = {}) {
     if (transcribe) {
       TL.ui.setListening(badge, typeof p.percent === "number"
         ? `Listening… ${p.percent}%` : "Listening…");
+      if (p.text) TL.ui.setLiveTranscript(badge, p.text);
     } else if (p.stage && badge.classList.contains("tl-pending")) {
       badge.querySelector(".tl-title").textContent = p.stage;
     }

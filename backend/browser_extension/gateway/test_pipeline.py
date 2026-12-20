@@ -398,7 +398,33 @@ def test_unclear_speech_is_shown_but_never_scored(api, fakes, monkeypatch):
     assert "elections" not in v["text_analyzed"]
     assert v["transcript"]["not_counted"] is True
     assert v["coverage"]["speech_read"] is True        # it WAS listened to
-    assert any("unclear" in n for n in v["not_checked"])
+    assert any("no clear speech" in n.lower() for n in v["not_checked"])
+
+
+def test_clear_speech_in_another_language_is_checked_through_its_translation(api, fakes, monkeypatch):
+    # 2026-12-20: speech in any language is checked. The misinformation model
+    # knows English and Urdu, so other languages go through Whisper's English
+    # translation, and the badge says so.
+    monkeypatch.setattr(reel_audio, "transcribe", lambda c, u, p, o=True: {
+        "available": True, "text": "Hola amigos, hoy os enseño mi rutina de mañana completa.",
+        "translation": "Hello friends, today I show you my whole morning routine.",
+        "no_speech": False, "language": "es", "language_name": "Spanish",
+        "confidence": 0.97, "quality": "good", "is_reliable": True})
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True, "transcribe": True}).json()
+    assert "speech" in v["text_sources"]
+    assert "morning routine" in v["text_analyzed"]          # the English was checked
+    assert v["transcript"]["scored_from_translation"] is True
+    assert not v["transcript"].get("not_counted")
+
+
+def test_a_reel_with_no_speech_says_there_was_nothing_spoken_to_check(api, fakes, monkeypatch):
+    monkeypatch.setattr(reel_audio, "transcribe", lambda c, u, p, o=True: {
+        "available": True, "text": "", "no_speech": True, "quality": "none",
+        "is_reliable": False})
+    v = api.post("/analyze", json={"page_url": REEL, "is_reel": True, "transcribe": True}).json()
+    assert "speech" not in v["text_sources"]
+    assert v["coverage"]["speech_read"] is True
+    assert any("nobody speaks" in r.lower() for r in v["reasons"])
 
 
 # --------------------------------------------------------------------------- #

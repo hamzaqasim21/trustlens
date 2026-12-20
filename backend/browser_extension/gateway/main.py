@@ -322,9 +322,16 @@ async def _analyze(req: AnalyzeRequest):
         parts.append(req.on_screen_text.strip())
         sources.append("on_screen_text")
     heard_text = (transcript.get("text") or "").strip() if transcript.get("available") else ""
+    translated = (transcript.get("translation") or "").strip()
     if heard_text and transcript.get("is_reliable") and transcript.get("language") in SCORED_LANGUAGES:
         parts.append(heard_text)
         sources.append("speech")
+    elif heard_text and transcript.get("is_reliable") and translated:
+        # Clear speech in another language: the model checks Whisper's English
+        # translation of it (reel_audio.py), and the badge says so.
+        parts.append(translated)
+        sources.append("speech")
+        transcript["scored_from_translation"] = True
     elif heard_text:
         # Measured: on a music/crowd reel the speech model "heard" words it was
         # only 28% sure of the language of, and those invented words were then
@@ -333,7 +340,8 @@ async def _analyze(req: AnalyzeRequest):
         # language the classifier never learned is shown but not scored.
         transcript["not_counted"] = True
         transcript["not_counted_reason"] = (
-            "the speech was unclear (often music or noise)" if not transcript.get("is_reliable") else
+            (transcript.get("unclear_reason") or "the speech was unclear (often music or noise)")
+            if not transcript.get("is_reliable") else
             f"the misinformation model was only trained on English and Urdu, not "
             f"{transcript.get('language_name') or 'this language'}")
     bio = (profile.get("biography") or "").strip() if profile.get("available") else ""
@@ -510,9 +518,10 @@ async def _listen(code: str, video_url, page_url: str, on_screen: bool = True) -
     clients.set_progress(page_url, state="running", percent=0, stage="Starting…", elapsed=0)
     t0 = time.monotonic()
 
-    def progress(pct: int, stage: str) -> None:
+    def progress(pct: int, stage: str, text: str | None = None) -> None:
+        extra = {"text": text} if text is not None else {}
         clients.set_progress(page_url, state="running", percent=pct, stage=stage,
-                             elapsed=round(time.monotonic() - t0))
+                             elapsed=round(time.monotonic() - t0), **extra)
 
     try:
         return await asyncio.to_thread(reel_audio.transcribe, code, video_url, progress,

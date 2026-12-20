@@ -38,6 +38,7 @@ from pathlib import Path
 import requests
 from requests.adapters import HTTPAdapter
 
+import speech_quality as sq
 import urdu_language as ul
 
 log = logging.getLogger(__name__)
@@ -66,8 +67,7 @@ MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024
 # A transcript only counts toward the Trust Score when it is clear speech.
 # Measured in the extension: on a music/crowd reel Whisper "heard" a political
 # sentence at 28% language confidence. Unclear speech is shown, never scored.
-MIN_LANGUAGE_PROB = 0.5
-MIN_MEAN_LOGPROB = -1.0
+# The thresholds live in speech_quality.py (shared with the extension).
 
 _models: dict = {}
 _model_error: str | None = None
@@ -231,47 +231,23 @@ def transcribe_audio(audio, total_seconds: float | None = None, size: str | None
         # No speech found to detect a language from.
         decision = ul.decide_language({})
 
-    segments, info = model.transcribe(
-        audio,
-        language=decision["language"],
-        beam_size=1,
-        # One decoding pass. Whisper's default retries unclear audio at up to
-        # six "temperatures"; measured: 35 s for one 45 s reel. Unclear audio
-        # is graded "rough" below instead of being retried.
-        temperature=0.0,
-        vad_filter=True,                    # skip music/silence instead of inventing words
-        condition_on_previous_text=False,   # the main cause of repetition loops
-        initial_prompt=ul.initial_prompt_for(decision["language"]),
-    )
-
-    kept, logprobs = [], []
-    for seg in segments:
-        # Whisper's classic failure on music: confidently "hearing" words that
-        # aren't there. Drop what it itself doubts, and repetition loops.
-        if seg.no_speech_prob > 0.6 and seg.avg_logprob < -0.8:
-            continue
-        if seg.compression_ratio > 2.4:
-            continue
-        text = seg.text.strip()
-        if text:
-            kept.append(text)
-            logprobs.append(seg.avg_logprob)
+    # Shared with the browser extension (speech_quality.py has the measurements):
+    # no Urdu primer sentence (it made Urdu talkers come out as "ایک ایک ایک"),
+    # retry only a 30 s window that loops, and grade speech vs. singing.
+    sq.make_repeatable()
+    segments, info = model.transcribe(audio, **sq.transcribe_options(decision["language"]))
+    kept = [seg for seg in segments if sq.keep_segment(seg)]
 
     language = decision["language"] or info.language
     probability = decision["probability"] if decision["language"] else float(info.language_probability or 0)
-    text = ul.clean(" ".join(kept))
+    text = ul.clean(" ".join(seg.text.strip() for seg in kept))
     text, converted = ul.repair_script(text, language)
     if not text:
         return _no_speech(heard, total_seconds, "no speech was found (music, silence or noise)", size)
 
-    mean_lp = sum(logprobs) / len(logprobs)
-    reliable = probability >= MIN_LANGUAGE_PROB and mean_lp > MIN_MEAN_LOGPROB
-    if reliable:
-        quality_note = "Clear speech."
-    elif probability < MIN_LANGUAGE_PROB:
-        quality_note = "Unclear: the speech model was unsure which language this is (often music or noise)."
-    else:
-        quality_note = "Unclear: the speech model was unsure of the words (often music or noise)."
+    graded = sq.grade(text, kept, probability, getattr(info, "duration_after_vad", None))
+    reliable = graded["is_reliable"]
+    quality_note = "Clear speech." if reliable else "Unclear: " + graded["reason"] + "."
     return {
         "available": True,
         "text": text,
@@ -285,7 +261,7 @@ def transcribe_audio(audio, total_seconds: float | None = None, size: str | None
         "quality": "good" if reliable else "rough",
         "quality_note": quality_note,
         "is_reliable": reliable,
-        "word_count": len(text.split()),
+        "word_count": graded["word_count"],
         "listened_seconds": round(heard, 1),
         "audio_seconds": round(total_seconds, 1) if total_seconds else None,
         "engine": f"whisper-{size}",

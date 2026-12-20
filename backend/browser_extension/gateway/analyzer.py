@@ -244,14 +244,16 @@ def build_verdict(classification: dict, account: dict, transcript: dict,
         if transcript.get("available") and transcript.get("no_speech"):
             # Listened, and nobody talks (music, silence, or no audio track).
             # That is a real result, not a gap: there is no spoken pitch to miss.
-            reasons.append("The audio was checked: no speech in it (music or silence)."
+            reasons.append("The audio was checked: nobody speaks in it (only music, background "
+                           "sound or silence), so there was no speech to check for misinformation."
                            if not transcript.get("no_audio")
                            else "This video has no audio track, so there is nothing spoken to check.")
         elif transcript.get("available"):
             if not transcript.get("is_reliable", False):
                 not_checked.append(
-                    "The speech in this video was unclear (music or noise), so what "
-                    "was heard is shown but not used to judge the post."
+                    "No clear speech: " + (transcript.get("unclear_reason") or
+                    "the audio sounded like music or noise") + ". What the speech model "
+                    "guessed is shown but not used to judge the post."
                 )
             evidence.append({
                 "kind": "transcript",

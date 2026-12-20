@@ -26,6 +26,7 @@ import requests
 
 import instagram_data  # noqa: F401  (puts backend/ on sys.path)
 import urdu_language as ul  # the website's Urdu rules (backend/urdu_language.py)
+import speech_quality as sq  # shared decoding settings + speech-or-music grading
 
 log = logging.getLogger(__name__)
 
@@ -293,62 +294,71 @@ def _listen_once(url: str, code: str, on_screen: bool, progress, started: float)
             decision = ul.decide_language(dict(all_probs or []))
         except Exception:                  # no speech to detect a language from
             decision = ul.decide_language({})
-        segments, info = model.transcribe(
-            audio,
-            language=decision["language"],
-            beam_size=1,
-            temperature=0.0,               # one pass; unclear audio is graded "rough" instead
-            vad_filter=True,               # skip music/silence instead of inventing words
-            condition_on_previous_text=False,
-            initial_prompt=ul.initial_prompt_for(decision["language"]),
-        )
+        language = decision["language"]
+        # Settings and grading shared with the website: no Urdu primer, retry
+        # only a window that loops (backend/speech_quality.py has the numbers).
+        sq.make_repeatable()
+        segments, info = model.transcribe(audio, **sq.transcribe_options(language))
         duration = min(len(audio) / 16000, MAX_AUDIO_SECONDS) or 1.0
+        language = language or info.language
 
-        kept: list[str] = []
-        logprobs: list[float] = []
+        kept_segments: list = []
         for seg in segments:
             if _someone_else_waiting(code, on_screen):
                 raise _MovedOn()
             if seg.start > MAX_AUDIO_SECONDS:
                 break
-            # Whisper's classic failure on music: confidently "hearing"
-            # words that aren't there. Drop segments it itself doubts.
-            if seg.no_speech_prob > 0.6 and seg.avg_logprob < -0.8:
-                continue
-            if seg.compression_ratio > 2.4:   # a repetition loop, not speech
-                continue
-            text = seg.text.strip()
-            if text:
-                kept.append(text)
-                logprobs.append(seg.avg_logprob)
+            if sq.keep_segment(seg):
+                kept_segments.append(seg)
             pct = 10 + int(88 * min(1.0, seg.end / duration))
+            # The words heard so far go to the badge straight away, so the
+            # viewer reads them while the rest of the reel is still being heard.
+            live, _ = ul.repair_script(ul.clean(" ".join(x.text.strip() for x in kept_segments)), language)
             # Whisper's last timestamp can overshoot the clip; never show "18s / 12s".
-            progress(pct, f"Listening… {int(min(seg.end, duration))}s / {int(duration)}s")
+            progress(pct, f"Listening… {int(min(seg.end, duration))}s / {int(duration)}s", live)
 
-        language = decision["language"] or info.language
         lang_p = float(decision["probability"] if decision["language"] else (info.language_probability or 0.0))
-        text, converted = ul.repair_script(ul.clean(" ".join(kept)), language)
-        mean_lp = sum(logprobs) / len(logprobs) if logprobs else -9.0
-        reliable = bool(text) and lang_p >= 0.5 and mean_lp > -1.0
-        # Honest label for Urdu (2026-12-09, a real reel came out with garbled
-        # words): the fast "base" model gets the gist of Urdu but many words
-        # wrong. The website measured "small" as better for Urdu, but it is too
-        # slow / heavy for the extension on this laptop. So say so on the badge.
+        text, converted = ul.repair_script(
+            ul.clean(" ".join(x.text.strip() for x in kept_segments)), language)
+        graded = sq.grade(text, kept_segments, lang_p, getattr(info, "duration_after_vad", None))
+        reliable = graded["is_reliable"]
+        # Honest label for Urdu (2026-12-09): the fast "base" model gets the
+        # gist of Urdu but many words wrong; "small" is better but too heavy
+        # for the extension on this laptop. So say so on the badge.
         quality_note = None
         if reliable and language in ("ur", "hi") and MODEL_SIZE in ("tiny", "base"):
             quality_note = ("Rough transcript: the fast speech model used here often gets Urdu "
                             "words wrong, so read it for the gist, not word for word.")
+
+        # Clear speech in a language the misinformation model never learned
+        # (it knows English and Urdu): Whisper also translates it to English,
+        # and the English is what gets checked. Measured cost: one more pass,
+        # about as long as the first.
+        translation = None
+        if reliable and language not in ("en", "ur", "hi"):
+            if _someone_else_waiting(code, on_screen):
+                raise _MovedOn()
+            progress(99, "Translating the speech to English…", text)
+            opts = sq.transcribe_options(language)
+            sq.make_repeatable()
+            tr_segments, _ = model.transcribe(audio, task="translate", **opts)
+            translated = ul.clean(" ".join(x.text.strip() for x in tr_segments if sq.keep_segment(x)))
+            if sq.real_words(translated):
+                translation = translated
+
         return {
             "quality_note": quality_note,
             "available": True,
             "text": text,
             "no_speech": not text,
-            "language": language,
-            "language_name": ul.language_name(language),
+            "unclear_reason": graded["reason"] if text else None,
+            "translation": translation,
+            "language": language if text else None,
+            "language_name": ul.language_name(language) if text else None,
             "language_note": decision["reason"],
             "script_converted": converted,
             "confidence": round(lang_p, 3),
-            "quality": "good" if reliable else ("none" if not text else "rough"),
+            "quality": graded["quality"],
             "is_reliable": reliable,
             "char_count": len(text),
             "audio_seconds": round(float(info.duration or 0.0), 1),

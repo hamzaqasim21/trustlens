@@ -299,6 +299,26 @@
   margin-top: 6px !important;
 }
 
+.tl-transcript-body + .tl-transcript-head { margin-top: 8px !important; }
+
+.tl-transcript-used {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  margin-top: 6px !important;
+}
+.tl-used-yes { color: #0f8a6a !important; }
+.tl-used-no  { color: #a86b00 !important; }
+
+.tl-transcript-live .tl-transcript-head::after {
+  content: "" !important;
+  display: inline-block !important;
+  width: 6px !important; height: 6px !important;
+  margin-left: 6px !important;
+  border-radius: 50% !important;
+  background: #e0245e !important;
+  animation: tl-pulse 1s ease-in-out infinite !important;
+}
+
 @media (prefers-color-scheme: dark) {
   .tl-transcript {
     background: rgba(139, 92, 246, .12) !important;
@@ -492,3 +512,8 @@
 @media (prefers-color-scheme: dark) {
   .tl-badge.tl-idle { --tl-bg: #16181c; --tl-border: #374151; }
 }
+
+/* Open badge: let the top row wrap, so "Listening… 40%" drops under a long
+   title instead of squeezing it into a one-word-wide column. */
+.tl-badge:not(.tl-collapsed) .tl-row { flex-wrap: wrap !important; }
+.tl-badge:not(.tl-collapsed) .tl-title { flex-basis: 170px !important; }

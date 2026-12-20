@@ -226,7 +226,7 @@ def test_unreliable_transcript_is_flagged_even_when_available():
          "quality": "poor", "char_count": 40, "language": "ur"},
         "some transcript", ["speech"],
     )
-    assert any("unclear" in n.lower() for n in v["not_checked"])
+    assert any("no clear speech" in n.lower() for n in v["not_checked"])
 
 
 # --------------------------------------------------------------------------- #
