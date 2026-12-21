@@ -215,6 +215,7 @@ def test_unclear_speech_and_silence_are_shown_but_never_scored(pipeline):
     items = {i["code"]: i for i in result["video_transcription"]["items"]}
     assert items["music"]["text"] and not items["music"]["counted"]
     assert "unclear" in items["music"]["not_counted_reason"]
+    assert "isn't used for the score" in items["music"]["not_counted_reason"]
     assert items["quiet"]["not_counted_reason"] == "no speech in this reel"
 
 

@@ -72,10 +72,24 @@ NEEDS_RED_FLAG = ("financial_scam", "health_misinformation", "urdu_misinformatio
 MIN_WORDS = 5
 
 
+# Contact lines ("For Business Queries:", "Contact", "Email", "DM for
+# collabs") are directions, not claims, so they don't count as words to judge.
+# Found 2026-12-21: Ducky Bhai's bio "YouTuber | Gamer / For Business Queries:
+# @x / For Other Queries: @y" -> sensational_clickbait 72% -> misinformation
+# 57 "Flagged" on the Results page. Measured on 185 real bios + 1,403 real
+# captions: this changes exactly that one text and nothing else.
+_CONTACT = re.compile(
+    r"\b(?:for\s+)?(?:(?:business|biz|brand|work|collab\w*|booking|pr|other|any|all|general|paid)\s+)*"
+    r"(?:quer(?:y|ies)|inquir(?:y|ies)|enquir(?:y|ies)|collab(?:oration)?s?|bookings?|deals?)\b"
+    r"|\bcontact(?:\s+(?:us|me))?\b|\be-?mail(?:\s+(?:us|me))?\b|\bdms?\b|\bmanagement\b|\bmgmt\b",
+    re.I)
+
+
 def real_words(text):
     """Words the classifier can actually read: no links, hashtags, mentions,
-    numbers or emoji."""
+    numbers, emoji or contact lines."""
     text = re.sub(r"https?://\S+|www\.\S+|\S+\.(com|pk|net|org)\S*|[@#]\w+", " ", text or "")
+    text = _CONTACT.sub(" ", text)
     return re.findall(r"[^\W\d_]{2,}", text)
 
 # How often each label was actually right when the model gave it, measured on

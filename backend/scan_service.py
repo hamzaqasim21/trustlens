@@ -47,8 +47,15 @@ SOURCES = {"web", "watchlist", "bulk", "api", "creator"}
 # in time is reported as "not listened to", never as clean; its transcription
 # carries on in the background and is reused by the next scan.
 REELS_PER_SCAN = 3
-REEL_TIME_BUDGET = 45.0
-TIME_LIMIT_NOTE = "not listened to: this scan's time limit for reels was reached"
+# 45 -> 60 s on 2026-12-21: Ducky Bhai's Urdu reels took 40-51 s EACH under a
+# scan's CPU load, so only 1 of 3 was ever heard. With one candidate per retry
+# (speech_quality.py) they take ~7-8 s alone; 60 s leaves room for a busy
+# laptop. Set REEL_TIME_BUDGET in .env to change it.
+REEL_TIME_BUDGET = float(os.getenv("REEL_TIME_BUDGET", "60"))
+TIME_LIMIT_NOTE = (f"not listened to: the scan's {round(REEL_TIME_BUDGET)}-second time limit for reels "
+                   f"was reached (Urdu reels take the longest). The limit stops a scan from ever hanging. "
+                   f"This reel was not treated as clean; scanning again usually includes it, because "
+                   f"reels already heard are remembered")
 
 # Reel speech only counts in languages the misinformation model was trained
 # and tested on. Whisper transcribes ~99 languages, so others are still shown,
@@ -367,7 +374,13 @@ def analyze_username(username: str, focus=None, transcribe=None, scan_picture=No
         elif h.get("no_speech"):
             h["not_counted_reason"] = "no speech in this reel"
         elif not h.get("is_reliable"):
-            h["not_counted_reason"] = "the speech was unclear, so it is shown but not scored"
+            # Say WHY (singing, music over the voice, a repeating chorus...),
+            # not just "unclear" (Hamza, 2026-12-21: the panel will ask).
+            why = (h.get("quality_note") or "").strip().rstrip(".")
+            why = why[len("Unclear:"):].strip() if why.lower().startswith("unclear:") else ""
+            h["not_counted_reason"] = (
+                f"the speech was unclear{' — ' + why if why else ''}. "
+                "What the speech model guessed is shown, but it isn't used for the score")
         elif h.get("language") not in SCORED_LANGUAGES:
             h["not_counted_reason"] = (
                 f"our misinformation model was only trained on English and Urdu, not "

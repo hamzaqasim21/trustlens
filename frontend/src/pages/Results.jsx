@@ -47,6 +47,19 @@ function describeFollowRatio(ratio, followersCount) {
   return `This account follows more people than follow it back, which shows up more often on newer or less-established accounts. Not automatically suspicious, but worth weighing alongside the other checks here.`
 }
 
+// How the account score is made, so a 100 doesn't read as "perfect".
+// Measured 2026-12-21 on 115 real accounts with 1,000+ followers: 30 got
+// exactly 100, 64 got 95-99.9, 21 lower (e.g. Messi 93.5); small accounts
+// spread across the whole range.
+function describeAccountScore(botPercentage) {
+  const pct = Number(botPercentage) || 0
+  const how = 'This score is 100 minus the model’s fake-account likelihood. The model is a Random Forest: 200 decision trees each judge the profile and their answers are averaged'
+  if (pct === 0) {
+    return `${how}. For this account not one of the 200 trees found any likelihood of a fake account (0%), so it scores 100. That means the profile looks nothing like the fake accounts the model was trained on; it is not a claim that the account is perfect. Large, established accounts often score 95–100 here (measured on 115 real accounts with 1,000+ followers: 30 scored exactly 100, the rest lower), while small or new accounts spread across the whole range.`
+  }
+  return `${how}; for this account the averaged likelihood is ${pct}%.`
+}
+
 function describeEngagementRate(rate, benchmark, tier) {
   const relation = rate >= benchmark * 1.5 ? 'well above' : rate >= benchmark ? 'at or above' : rate >= benchmark * 0.5 ? 'somewhat below' : 'far below'
   return `On average, ${rate}% of this account's followers interact with each post. For an account this size (the "${tier}" tier), the industry median is ${benchmark}% (HypeAuditor's 2026 study of 88.7 million Instagram influencers), so this account sits ${relation} what's normal for its size. Brand and news pages usually sit lower than influencers.`
@@ -473,7 +486,8 @@ function ScoreBreakdown({ result }) {
           '(followers, following, posts, photo, bio, username). It does not check the individual followers: Instagram ' +
           'blocks outside tools from reading follower lists, so no service can inspect them one by one. A genuine ' +
           'account can still have bought or bot followers; the engagement check is the signal for that. ' +
-          describeFollowRatio(ff.follower_follow_ratio, followersCount)
+          describeFollowRatio(ff.follower_follow_ratio, followersCount) + ' ' +
+          describeAccountScore(ff.bot_percentage)
         }
         metrics={[
           ['Fake-account likelihood', `${ff.bot_percentage}%`],
@@ -656,7 +670,10 @@ function ReelVerdict({ item }) {
   return (
     <p className="rs-reel-status">
       {item.assessment && (
-        <span className="tl-chip tl-chip-outline">AI said: {String(item.assessment.primary_category).replace(/_/g, ' ')}</span>
+        // What the AI itself said (model_category), not the label left after
+        // it was set aside: "AI said: credible" next to "gave a warning
+        // label" contradicted itself (seen 2026-12-21 on Ducky Bhai's reels).
+        <span className="tl-chip tl-chip-outline">AI said: {String(item.assessment.model_category || item.assessment.primary_category).replace(/_/g, ' ')}</span>
       )}
       Not scored: {item.not_counted_reason}.
     </p>
@@ -681,8 +698,17 @@ function ReelCard({ item }) {
         </span>
       </header>
 
+      {item.available && item.text && item.quality === 'rough' && (
+        <p className="rs-reel-empty">What the speech model guessed (not reliable, not used):</p>
+      )}
       {item.available && item.text && (
         <blockquote className="rs-reel-text" dir="auto" lang={item.language || undefined}>{item.text}</blockquote>
+      )}
+      {item.available && item.text && item.quality === 'good' && item.language === 'ur' && (
+        <p className="rs-reel-empty">
+          Rough transcript: the fast speech model used here (Whisper base, chosen so a scan runs on a normal laptop)
+          gets many Urdu words wrong, so read it for the gist, not word for word.
+        </p>
       )}
       {item.available && !item.text && <p className="rs-reel-empty">{item.quality_note}</p>}
 

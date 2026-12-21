@@ -218,6 +218,20 @@ def test_short_fragments_are_not_judged_by_the_ai_alone():
     assert r["misinformation_flag"] is True
 
 
+def test_a_bio_that_is_only_a_title_and_contact_lines_is_not_judged():
+    """Real false alarm (2026-12-21): Ducky Bhai's bio -> clickbait 72% ->
+    misinformation 57 'Flagged'. Contact lines are directions, not claims."""
+    bio = "YouTuber | Gamer\nFor Business Queries: @haziqalikhan\nFor Other Queries: @subhan_ch06"
+    r = assess_text(bio, fake_model("sensational_clickbait", credible=0.28,
+                                    other={"sensational_clickbait": 0.72}))
+    assert r["risk_score"] == 0 and r["misinformation_flag"] is False
+    # A real sentence next to a contact line is still judged.
+    r = assess_text("This one trick will shock you, doctors are furious. For business queries DM",
+                    fake_model("sensational_clickbait", credible=0.1,
+                               other={"sensational_clickbait": 0.9}))
+    assert r["misinformation_flag"] is True
+
+
 def test_worst_text_decides():
     a = {"status": "success", "risk_score": 10}
     b = {"status": "success", "risk_score": 90}

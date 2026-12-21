@@ -80,6 +80,7 @@ def test_whisper_settings_have_no_urdu_primer_and_retry_only_loops():
     assert opts["no_speech_threshold"] is None       # real Urdu windows were being skipped
     assert opts["compression_ratio_threshold"] == 2.4
     assert opts["temperature"][0] == 0.0 and len(opts["temperature"]) > 1
+    assert opts["best_of"] == 1                      # 5 candidates per retry made Urdu reels 3x slower
 
 
 def test_segments_whisper_doubts_or_that_still_loop_are_dropped():

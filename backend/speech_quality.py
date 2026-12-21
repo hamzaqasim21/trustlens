@@ -74,6 +74,12 @@ def transcribe_options(language: str | None) -> dict:
         "language": language,
         "beam_size": 1,
         "temperature": LOOP_RETRY_TEMPERATURES,
+        # One candidate per retry (the library default is 5). Measured
+        # 2026-12-21 on 15 real reels (Ducky Bhai, Irfan Junejo, Mynaa,
+        # garyvee): identical clear / unclear / no-speech verdict on all 15,
+        # Urdu reels that loop 17-26 s -> 7-8 s, English unchanged. With 5,
+        # Ducky Bhai's 2nd and 3rd reels never fit in a scan's time limit.
+        "best_of": 1,
         "compression_ratio_threshold": 2.4,   # = "this window loops": retry it
         "log_prob_threshold": None,           # never retry just for being unsure
         "no_speech_threshold": None,          # point 3: don't skip real Urdu windows
