@@ -854,7 +854,7 @@
   background: var(--color-bg);
 }
 .adm-denied-code { font-family: var(--font-mono); font-size: 13px; letter-spacing: 3px; color: var(--color-danger); }
-.adm-denied h1 { margin: 0; font-size: 26px; }
+.adm-denied h1 { margin: 0; font-size: 26px; color: var(--color-text); }
 .adm-denied p { margin: 0 0 8px; max-width: 460px; color: var(--color-text-muted); line-height: 1.6; }
 
 /* ---- smaller screens ---- */
